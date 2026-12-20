@@ -17,6 +17,10 @@ export const STATION_IDS = [
   "anatomy",
 ];
 
+export const INQUIRY_STATION_IDS = ["pyramid", "flight", "anatomy"];
+export const INQUIRY_NOTE_MAX = 4000;
+const STATION_TABS = new Set(["enrichment", "questions", "inquiry"]);
+
 export const STATION_CONTENT = {
   flight: {
     enrichment: {
@@ -29,6 +33,13 @@ export const STATION_CONTENT = {
         "<strong>אורניתופטר</strong> היא מכונה שמנסה לעוף בנפנוף כנפיים, כמו ציפור או עטלף. לאונרדו שרטט כמה דגמים כאלה.",
         "בלי <strong>מקור כוח קל וחזק</strong> — חזק יותר משרירי אדם — מכונת הכנפיים לא יכולה להרים אדם באוויר.",
         "לאונרדו חקר את <strong>צורת הכנף, את תנועת האוויר ואת מעוף הציפורים</strong> כדי להבין מה באמת מחזיק גוף בשמיים.",
+      ],
+    },
+    inquiry: {
+      title: "אתגר חקר: כנפיים, עילוי ומגבלת הכוח",
+      prompts: [
+        "אילו עקרונות משותפים מחברים בין כנפי ציפורים, המצאות לאונרדו, ורחפנים או דאונים בני־זמננו, ומה המגבלה הפיזיקלית שמנעה ממכונת התעופה של לאונרדו להמריא בכוח שרירים בלבד?",
+        "אם הייתם משפרים היום את מכונת התעופה של לאונרדו, במה הייתם מתמקדים קודם — בהגדלת העילוי, בהפחתת המשקל, או במקור כוח חזק וקל יותר — ולמה?",
       ],
     },
     questions: [
@@ -191,6 +202,13 @@ export const STATION_CONTENT = {
         "ככל שהחופה רחבה יותר, ההתנגדות גדולה יותר, והנפילה <strong>איטית ובטוחה יותר</strong>.",
         "המצנח של לאונרדו היה בצורת <strong>פירמידה</strong>: חופה רחבה, מוטות וחוטים, ובד קל.",
         "בשנת <strong>2000</strong> נבדק מצנח לפי השרטוט של לאונרדו, והתברר שהרעיון עובד גם במציאות.",
+      ],
+    },
+    inquiry: {
+      title: "אתגר חקר: מצנח, כבידה והתנגדות האוויר",
+      prompts: [
+        "איך שינוי שטח הפנים, הצורה או החומר של החופה ישפיע על שיווי המשקל בין כוח הכבידה להתנגדות האוויר, ואיזה ניסוי מבוקר הייתם מתכננים כדי לבדוק זאת?",
+        "אם שני מצנחים נופלים מאותו גובה, אבל לאחד חופה רחבה יותר ולשני מיתרים ארוכים יותר — איך תבדילו בניסוי בין השפעת השטח להשפעת אורך המיתרים?",
       ],
     },
     questions: [
@@ -434,6 +452,13 @@ export const STATION_CONTENT = {
         "ה<strong>מפרק</strong> הוא נקודת המשען — הציר — שמאפשר לעצם לזוז.",
         "כשהשריר מתכווץ ומושך, העצם זזה סביב המפרק. כך היד מתכופפת והרגל צועדת.",
         "לאונרדו חקר אנטומיה גם כדי להבין <strong>מעוף</strong>: כנף של ציפור היא איבר שזז בעזרת שרירים, עצמות ומפרקים.",
+      ],
+    },
+    inquiry: {
+      title: "אתגר חקר: שרירים, מנופים וביומימיקרי",
+      prompts: [
+        "כיצד מערכת השרירים והמנופים בגוף האדם ובכנפי ציפורים השפיעה על תכנון מכונות התעופה של לאונרדו, ומה היינו לומדים היום מהטבע (״ביומימיקרי״) כדי לשפר כלי תעופה?",
+        "למה מנוף בגוף יכול להגדיל את טווח התנועה, אבל לא ליצור כוח יש מאין — ואיך ההבנה הזו עוזרת לתכנן כנף שמנסה להרים גוף באוויר?",
       ],
     },
     questions: [
@@ -748,6 +773,50 @@ function serializeQuestion(question) {
   };
 }
 
+function emptyInquiryNotes() {
+  const notes = {};
+  INQUIRY_STATION_IDS.forEach((id) => {
+    notes[id] = "";
+  });
+  return notes;
+}
+
+function sanitizeInquiryNote(value) {
+  if (typeof value !== "string") return "";
+  return value.slice(0, INQUIRY_NOTE_MAX);
+}
+
+function serializeInquiryNotes() {
+  const notes = emptyInquiryNotes();
+  INQUIRY_STATION_IDS.forEach((id) => {
+    notes[id] = sanitizeInquiryNote(inquiryNotes[id]);
+  });
+  return notes;
+}
+
+function parseInquiryNotes(raw) {
+  const notes = emptyInquiryNotes();
+  if (!raw || typeof raw !== "object") return notes;
+  INQUIRY_STATION_IDS.forEach((id) => {
+    notes[id] = sanitizeInquiryNote(raw[id]);
+  });
+  return notes;
+}
+
+function inquiryNotesHaveText(notes) {
+  return INQUIRY_STATION_IDS.some((id) => Boolean(sanitizeInquiryNote(notes?.[id]).trim()));
+}
+
+function normalizeStationTab(tab, stationId) {
+  if (tab === "questions") return "questions";
+  if (tab === "inquiry" && hasInquiryChallenge(stationId)) return "inquiry";
+  return "enrichment";
+}
+
+export function hasInquiryChallenge(stationId) {
+  return INQUIRY_STATION_IDS.includes(stationId) && Boolean(STATION_CONTENT[stationId]?.inquiry);
+}
+
 function serializeStation(id) {
   const station = progress.get(id);
   if (!station) {
@@ -760,7 +829,7 @@ function serializeStation(id) {
   }
   return {
     currentIndex: clampInt(station.currentIndex, 0, QUESTIONS_PER_STATION - 1, 0),
-    tab: station.tab === "questions" ? "questions" : "enrichment",
+    tab: normalizeStationTab(station.tab, id),
     enrichmentOpened: Boolean(station.enrichmentOpened),
     questions: station.questions.map(serializeQuestion),
   };
@@ -782,6 +851,7 @@ function serializeProgress() {
       fallbackIndex: Math.max(0, Number(bonusState.fallbackIndex) || 0),
       fallbackSolved: Math.max(0, Number(bonusState.fallbackSolved) || 0),
     },
+    inquiryNotes: serializeInquiryNotes(),
   };
 }
 
@@ -809,7 +879,7 @@ function parseStation(raw, stationId) {
   }
   return {
     currentIndex: clampInt(raw.currentIndex, 0, QUESTIONS_PER_STATION - 1, 0),
-    tab: raw.tab === "questions" ? "questions" : "enrichment",
+    tab: normalizeStationTab(raw.tab, stationId),
     enrichmentOpened: Boolean(raw.enrichmentOpened),
     questions,
   };
@@ -851,6 +921,7 @@ function parseSavedProgress(raw) {
     unlockAnnounced: Boolean(raw.unlockAnnounced),
     stations,
     bonus,
+    inquiryNotes: parseInquiryNotes(raw.inquiryNotes),
   };
 }
 
@@ -859,6 +930,7 @@ function savedProgressHasActivity(data) {
   if (data.score > 0) return true;
   if (data.bonus.collected.length > 0) return true;
   if (data.bonus.fallbackSolved > 0 || data.bonus.fallbackIndex > 0) return true;
+  if (inquiryNotesHaveText(data.inquiryNotes)) return true;
   return STATION_IDS.some((id) =>
     data.stations[id].questions.some((question) => question.solved || question.missed || question.wrong.size > 0)
   );
@@ -868,6 +940,7 @@ function savedProgressShouldToast(data) {
   if (!data) return false;
   if (data.score > 0) return true;
   if (data.bonus.collected.length > 0) return true;
+  if (inquiryNotesHaveText(data.inquiryNotes)) return true;
   return STATION_IDS.some((id) => data.stations[id].questions.some((question) => question.solved));
 }
 
@@ -910,6 +983,7 @@ export function restoreSavedProgress() {
     data.bonus.collected.forEach((id) => bonusState.collected.add(id));
     bonusState.fallbackIndex = data.bonus.fallbackIndex;
     bonusState.fallbackSolved = data.bonus.fallbackSolved;
+    inquiryNotes = parseInquiryNotes(data.inquiryNotes);
   } finally {
     persistEnabled = true;
   }
@@ -995,6 +1069,7 @@ export const WINDOW_HOTSPOT = {
 const progress = new Map();
 let score = 0;
 let unlockAnnounced = false;
+let inquiryNotes = emptyInquiryNotes();
 
 function emptyQuestionState() {
   return { solved: false, missed: false, wrong: new Set(), awarded: 0 };
@@ -1094,8 +1169,44 @@ export function resetQuiz() {
   progress.clear();
   score = 0;
   unlockAnnounced = false;
+  inquiryNotes = emptyInquiryNotes();
   resetBonusState();
   clearSavedProgress();
+}
+
+export function getInquiryNote(stationId) {
+  if (!hasInquiryChallenge(stationId)) return "";
+  return sanitizeInquiryNote(inquiryNotes[stationId]);
+}
+
+export function setInquiryNote(stationId, value) {
+  if (!hasInquiryChallenge(stationId)) return "";
+  inquiryNotes[stationId] = sanitizeInquiryNote(value);
+  saveProgress();
+  return inquiryNotes[stationId];
+}
+
+export function getInquiryNotes() {
+  return serializeInquiryNotes();
+}
+
+export function hasInquiryNotes() {
+  return inquiryNotesHaveText(inquiryNotes);
+}
+
+export function formatInquiryNotesForCopy() {
+  const titles = {
+    pyramid: "המצנח",
+    flight: "מכונת התעופה",
+    anatomy: "האנטומיה",
+  };
+  return INQUIRY_STATION_IDS.map((id) => {
+    const note = sanitizeInquiryNote(inquiryNotes[id]).trim();
+    if (!note) return "";
+    return `${titles[id] || id}:\n${note}`;
+  })
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function consumeUnlockAnnouncement() {
@@ -1107,7 +1218,7 @@ export function consumeUnlockAnnouncement() {
 
 export function setStationTab(id, tab) {
   const station = ensureStation(id);
-  station.tab = tab === "questions" ? "questions" : "enrichment";
+  station.tab = normalizeStationTab(STATION_TABS.has(tab) ? tab : "enrichment", id);
   if (station.tab === "enrichment") station.enrichmentOpened = true;
   saveProgress();
   return station.tab;
@@ -1177,21 +1288,35 @@ export function renderQuizCard(item, els) {
   els.cardKicker.textContent = item.kicker;
   els.cardTitle.textContent = item.title;
   els.cardBody.textContent = item.body;
+  els.cardBody.hidden = false;
   els.windowPanel.hidden = true;
   if (els.bonusPanel) els.bonusPanel.hidden = true;
   els.stationTools.hidden = false;
   els.recoveryPanel.hidden = true;
 
-  els.tabEnrichment.classList.toggle("is-active", station.tab === "enrichment");
-  els.tabQuestions.classList.toggle("is-active", station.tab === "questions");
-  els.tabEnrichment.setAttribute("aria-selected", String(station.tab === "enrichment"));
-  els.tabQuestions.setAttribute("aria-selected", String(station.tab === "questions"));
-  els.tabQuestions.textContent = `❓ שאלות (${solvedInStation}/${QUESTIONS_PER_STATION})`;
-
+  const inquiryAvailable = hasInquiryChallenge(item.id);
+  if (station.tab === "inquiry" && !inquiryAvailable) station.tab = "enrichment";
   const showEnrichment = station.tab === "enrichment";
+  const showInquiry = station.tab === "inquiry";
+  const showQuestions = station.tab === "questions";
+
+  els.tabEnrichment.classList.toggle("is-active", showEnrichment);
+  els.tabQuestions.classList.toggle("is-active", showQuestions);
+  els.tabEnrichment.setAttribute("aria-selected", String(showEnrichment));
+  els.tabQuestions.setAttribute("aria-selected", String(showQuestions));
+  els.tabQuestions.textContent = `❓ שאלות (${solvedInStation}/${QUESTIONS_PER_STATION})`;
+  if (els.tabInquiry) {
+    els.tabInquiry.hidden = !inquiryAvailable;
+    els.tabInquiry.classList.toggle("is-active", showInquiry);
+    els.tabInquiry.setAttribute("aria-selected", String(showInquiry));
+  }
+
   els.enrichmentPanel.hidden = !showEnrichment;
-  els.quizPanel.hidden = showEnrichment;
-  els.cardQuestion.hidden = showEnrichment;
+  if (els.inquiryPanel) els.inquiryPanel.hidden = !showInquiry;
+  els.quizPanel.hidden = !showQuestions;
+  els.cardQuestion.hidden = !showQuestions;
+  els.cardBody.hidden = showInquiry;
+  if (els.questionProgressRow) els.questionProgressRow.hidden = !showQuestions;
 
   els.enrichmentTitle.textContent = content.enrichment.title;
   els.enrichmentIntro.textContent = content.enrichment.intro;
@@ -1221,7 +1346,27 @@ export function renderQuizCard(item, els) {
   els.quizExplain.hidden = !state.solved;
   els.quizExplain.textContent = state.solved ? question.explain : "";
   els.btnNextQuestion.hidden = !(state.solved && station.currentIndex < QUESTIONS_PER_STATION - 1);
-  els.btnOpenEnrichment.hidden = showEnrichment;
+  els.btnOpenEnrichment.hidden = !showQuestions;
+
+  if (els.inquiryPanel && inquiryAvailable) {
+    const inquiry = content.inquiry;
+    if (els.inquiryTitle) els.inquiryTitle.textContent = inquiry.title;
+    if (els.inquiryPrompts) {
+      els.inquiryPrompts.innerHTML = "";
+      inquiry.prompts.forEach((prompt) => {
+        const li = document.createElement("li");
+        li.textContent = prompt;
+        els.inquiryPrompts.appendChild(li);
+      });
+    }
+    if (els.inquiryNotebook) {
+      const stationChanged = els.inquiryNotebook.dataset.stationId !== item.id;
+      if (stationChanged || document.activeElement !== els.inquiryNotebook) {
+        els.inquiryNotebook.value = getInquiryNote(item.id);
+      }
+      els.inquiryNotebook.dataset.stationId = item.id;
+    }
+  }
 
   question.options.forEach((label, index) => {
     const btn = document.createElement("button");
@@ -1299,12 +1444,15 @@ export function renderWindowCard(els) {
   els.cardBody.textContent = unlocked
     ? "צברתם לפחות 400 נקודות. עכשיו אפשר לפתוח את החלון המקושת ולקפוץ עם המצנח הפירמידלי של לאונרדו. אפשר גם להמשיך לענות על שאלות כדי להגיע עד 600."
     : bonusDiscoveryMessage(needed);
+  els.cardBody.hidden = false;
   els.cardQuestion.hidden = false;
   els.cardQuestion.textContent = unlocked
     ? "מוכנים לקפוץ מעל גבעות טוסקנה?"
     : "לחצו על נקודות הזהב בחדר, קראו את העשרת הידע, ענו על השאלות ואספו ניקוד.";
   els.stationTools.hidden = true;
   els.enrichmentPanel.hidden = true;
+  if (els.inquiryPanel) els.inquiryPanel.hidden = true;
+  if (els.tabInquiry) els.tabInquiry.hidden = true;
   els.quizPanel.hidden = true;
   els.windowPanel.hidden = false;
   if (els.bonusPanel) els.bonusPanel.hidden = true;
@@ -1317,9 +1465,12 @@ export function renderRecoveryCard(els) {
   els.cardKicker.textContent = "עוד הזדמנות";
   els.cardTitle.textContent = "החלון עדיין נעול";
   els.cardBody.textContent = bonusDiscoveryMessage(pointsNeededToUnlock());
+  els.cardBody.hidden = false;
   els.cardQuestion.hidden = true;
   els.stationTools.hidden = true;
   els.enrichmentPanel.hidden = true;
+  if (els.inquiryPanel) els.inquiryPanel.hidden = true;
+  if (els.tabInquiry) els.tabInquiry.hidden = true;
   els.quizPanel.hidden = true;
   els.windowPanel.hidden = true;
   if (els.bonusPanel) els.bonusPanel.hidden = true;

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#1A1008" />
-  <meta name="description" content="סיור וירטואלי אינטראקטיבי ב־360° בחדר העבודה של לאונרדו דה וינצ׳י — טכנודע." />
-  <title>חדר העבודה של לאונרדו דה וינצ׳י · סיור 360°</title>
+  <meta name="description" content="חקירה מדעית ב־360° בחדר של ליאונרדו: כוח הכבידה, התנגדות האוויר והעילוי, בעקבות המצנח ומכונת התעופה." />
+  <title>החדר של ליאונרדו · חקירה מדעית ב־360°</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,14 +39,14 @@
 
     <header id="intro-pill" class="intro-pill glass">
       <div class="intro-copy">
-        <h1>חדר העבודה של לאונרדו דה וינצ׳י</h1>
-        <p>גררו כדי לטייל ב־360°</p>
+        <h1>החדר של ליאונרדו</h1>
+        <p>חקירה מדעית: כוח הכבידה, התנגדות האוויר והעילוי</p>
       </div>
       <button type="button" id="btn-dismiss-intro" class="icon-btn" aria-label="הסתרת כותרת">×</button>
     </header>
 
     <button type="button" id="btn-restore-intro" class="restore-intro glass hidden" aria-label="הצגת כותרת">
-      חדר העבודה של לאונרדו
+      החדר של ליאונרדו
     </button>
 
     <nav class="toolbar glass" aria-label="כלי סיור">
@@ -116,9 +116,10 @@
       <h2 id="card-title"></h2>
       <p id="card-body" class="card-body"></p>
       <div id="station-tools" class="station-tools" hidden>
-        <div class="station-tabs" role="tablist" aria-label="העשרת ידע ושאלות">
+        <div class="station-tabs" role="tablist" aria-label="העשרת ידע, שאלות ואתגר חקר">
           <button type="button" id="tab-enrichment" class="station-tab is-active" role="tab" aria-selected="true">📚 העשרת ידע</button>
           <button type="button" id="tab-questions" class="station-tab" role="tab" aria-selected="false">❓ שאלות (0/5)</button>
+          <button type="button" id="tab-inquiry" class="station-tab" role="tab" aria-selected="false" hidden>🔬 אתגר חקר להעמקה</button>
         </div>
         <div id="question-progress-row" class="question-progress-row">
           <span id="question-progress">שאלה 1 מתוך 5</span>
@@ -131,6 +132,21 @@
         <p id="enrichment-intro" class="enrichment-intro"></p>
         <ul id="enrichment-list" class="enrichment-list"></ul>
         <button type="button" id="btn-ready-questions" class="gold-btn">מוכן לשאלות!</button>
+      </div>
+      <div id="inquiry-panel" class="inquiry-panel" hidden>
+        <h3 class="inquiry-title">🔬 אתגר חקר להעמקה</h3>
+        <p class="inquiry-lead">אתגר רשות לחשיבה מעמיקה. אין חובה לענות, ואין השפעה על הניקוד או על השלמת התחנה.</p>
+        <ol id="inquiry-prompts" class="inquiry-prompts"></ol>
+        <label class="inquiry-notebook-label" for="inquiry-notebook">מחברת החקר שלי</label>
+        <textarea
+          id="inquiry-notebook"
+          class="inquiry-notebook"
+          rows="5"
+          maxlength="4000"
+          dir="rtl"
+          placeholder="כתבו כאן השערה, רעיון לניסוי או שאלת המשך…"
+        ></textarea>
+        <p class="inquiry-save-hint">ההערות נשמרות אוטומטית במכשיר זה, ואפשר לחזור אליהן גם בסוף הסיור.</p>
       </div>
       <p id="card-question" class="card-question"></p>
       <div id="quiz-panel" class="quiz-panel">
@@ -178,6 +194,15 @@
       </div>
     </div>
 
+    <div id="welcome-overlay" class="welcome-overlay hidden" hidden role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-copy">
+      <div class="welcome-card glass">
+        <p class="card-kicker">חקירה מדעית · כיתות ה׳–ו׳</p>
+        <h2 id="welcome-title">החדר של ליאונרדו</h2>
+        <p id="welcome-copy">ברוכים הבאים לחקירה מדעית בחדר של ליאונרדו. כאן נבדוק את הכוחות הפועלים על גופים הנעים באוויר — כוח הכבידה, התנגדות האוויר והעילוי — בעקבות המצנח ומכונת התעופה של לאונרדו דה וינצ׳י. אפשר להעשיר ידע בכל תחנה, לגלות רמזים חבויים, ולנסות אתגרי חקר פתוחים לפי בחירה.</p>
+        <button type="button" id="btn-enter-workshop" class="gold-btn">נכנסים לחדר של ליאונרדו</button>
+      </div>
+    </div>
+
     <div id="jump-overlay" class="jump-overlay hidden" hidden aria-hidden="true">
       <video
         id="jump-video"
@@ -202,7 +227,7 @@
       <div class="new-game-card glass">
         <p class="card-kicker">איפוס הסדנה</p>
         <h2 id="new-game-title">להתחיל משחק חדש?</h2>
-        <p id="new-game-copy">כל הניקוד, השאלות שנפתרו ורמזי הבונוס השמורים בדפדפן יימחקו.</p>
+        <p id="new-game-copy">כל הניקוד, השאלות שנפתרו, רמזי הבונוס והערות מחברת החקר השמורים בדפדפן יימחקו.</p>
         <div class="new-game-actions">
           <button type="button" id="btn-confirm-new-game" class="danger-btn">כן, התחל מחדש</button>
           <button type="button" id="btn-cancel-new-game" class="nav-btn">ביטול</button>
@@ -223,6 +248,26 @@
           <button type="button" id="btn-back-workshop" class="nav-btn">חזרה לחדר העבודה</button>
           <button type="button" id="btn-play-again" class="gold-btn">שחק שוב</button>
         </div>
+        <section class="victory-missions" aria-labelledby="victory-missions-title">
+          <h3 id="victory-missions-title">משימות המשך ליחידת הלימוד – החדר של ליאונרדו</h3>
+          <article class="mission-card">
+            <p class="mission-kicker">פעילות 3 · פרקטיקה</p>
+            <h4>משימת מהנדסי תעופה</h4>
+            <p>תכננו ובנו דגם מצנח, ערכו ניסוי מבוקר שבו תשנו משתנה אחד בלבד (שטח פנים, חומר או אורך מיתרים), מדדו את זמן הנפילה והציגו את הממצאים בגרף ובדו״ח חקר.</p>
+          </article>
+          <article class="mission-card">
+            <p class="mission-kicker">פעילות 4 · זהות</p>
+            <h4>תכננו תחנה חדשה לחדר</h4>
+            <p>עצבו תחנה חדשה משלכם ל״החדר של ליאונרדו״ (קטע העשרה, שאלת אתגר ורמז חבוי), וכתבו ביומן הרפלקטיבי במה דרך החשיבה שלכם דומה או שונה מדרכו של לאונרדו.</p>
+          </article>
+        </section>
+        <section id="victory-notes" class="victory-notes" hidden>
+          <h3>מחברת החקר שלי</h3>
+          <p class="victory-notes-lead">אפשר לקרוא ולהעתיק את ההערות שכתבתם במהלך הסיור, לדיון בכיתה.</p>
+          <div id="victory-notes-list" class="victory-notes-list"></div>
+          <button type="button" id="btn-copy-notes" class="nav-btn">העתקת ההערות</button>
+          <p id="victory-notes-copied" class="victory-notes-copied" hidden>ההערות הועתקו.</p>
+        </section>
       </div>
     </div>
   </div>

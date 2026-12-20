@@ -119,9 +119,9 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(420px, calc(100vw - 32px));
+  max-width: min(460px, calc(100vw - 32px));
   padding: 12px 12px 12px 14px;
-  border-radius: 999px;
+  border-radius: 22px;
   transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
@@ -686,8 +686,8 @@ body {
   left: calc(16px + var(--safe-left));
   bottom: calc(84px + var(--safe-bottom));
   z-index: 7;
-  width: min(400px, calc(100vw - 32px));
-  max-height: min(72vh, 640px);
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(78vh, 720px);
   overflow: auto;
   padding: 16px 16px 14px;
   border-radius: var(--radius);
@@ -955,11 +955,13 @@ body {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(12, 8, 4, 0.42);
+  background: rgba(12, 8, 4, 0.78);
 }
 
 .victory-card {
-  width: min(440px, 100%);
+  width: min(640px, 100%);
+  max-height: min(92vh, 860px);
+  overflow: auto;
   padding: 20px 18px 16px;
   border-radius: 20px;
   text-align: center;
@@ -1063,6 +1065,33 @@ body {
     padding: 10px 10px 10px 12px;
   }
 
+  .intro-copy p {
+    font-size: 0.74rem;
+    line-height: 1.4;
+  }
+
+  .welcome-card {
+    padding: 18px 14px 14px;
+  }
+
+  .welcome-card h2 {
+    font-size: 1.22rem;
+  }
+
+  .station-tab {
+    font-size: 0.78rem;
+    padding: 7px 10px;
+  }
+
+  .victory-card {
+    max-height: min(88vh, 760px);
+    padding: 16px 12px 14px;
+  }
+
+  .inquiry-notebook {
+    min-height: 84px;
+  }
+
   .intro-copy h1 {
     font-size: 0.92rem;
   }
@@ -1162,7 +1191,7 @@ body {
     left: 12px;
     right: 12px;
     width: auto;
-    max-height: min(58vh, 520px);
+    max-height: min(70vh, 620px);
     bottom: calc(74px + var(--safe-bottom));
   }
 
@@ -1246,9 +1275,169 @@ body {
 }
 
 .enrichment-panel,
+.inquiry-panel,
 .bonus-panel,
 .recovery-panel {
   margin-top: 12px;
+}
+
+.inquiry-title {
+  margin: 0 0 8px;
+  font-size: 1.02rem;
+}
+
+.inquiry-lead,
+.inquiry-save-hint {
+  margin: 0 0 10px;
+  line-height: 1.6;
+  color: var(--cream-dim);
+  font-size: 0.9rem;
+}
+
+.inquiry-prompts {
+  margin: 0 0 12px;
+  padding: 0 18px 0 0;
+  line-height: 1.65;
+}
+
+.inquiry-prompts li {
+  margin: 0 0 10px;
+}
+
+.inquiry-notebook-label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.inquiry-notebook {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-soft);
+  background: rgba(12, 8, 4, 0.45);
+  color: var(--cream);
+  font: inherit;
+  line-height: 1.55;
+  touch-action: auto;
+}
+
+.inquiry-notebook:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(232, 184, 92, 0.25);
+}
+
+.inquiry-save-hint {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+}
+
+.welcome-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(12, 8, 4, 0.72);
+}
+
+.welcome-card {
+  width: min(560px, 100%);
+  padding: 22px 20px 18px;
+  border-radius: 20px;
+  text-align: center;
+}
+
+.welcome-card h2 {
+  margin: 6px 0 10px;
+  font-size: 1.45rem;
+}
+
+.welcome-card p {
+  margin: 0 0 16px;
+  line-height: 1.7;
+  color: var(--cream-dim);
+}
+
+.victory-missions {
+  margin: 16px 0 8px;
+  text-align: right;
+}
+
+.victory-missions h3,
+.victory-notes h3 {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+  color: var(--gold);
+  text-align: center;
+}
+
+.mission-card,
+.victory-note-card {
+  margin: 0 0 10px;
+  padding: 12px 12px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--gold-soft);
+  background: rgba(232, 184, 92, 0.1);
+}
+
+.mission-kicker {
+  margin: 0 0 4px;
+  color: var(--gold);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.mission-card h4,
+.victory-note-card h4 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+}
+
+.mission-card p,
+.victory-note-card p,
+.victory-notes-lead {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--cream-dim);
+  font-size: 0.9rem;
+}
+
+.victory-notes {
+  margin: 14px 0 4px;
+  text-align: right;
+}
+
+.victory-notes-lead {
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.victory-notes .nav-btn {
+  display: inline-flex;
+  margin-top: 4px;
+}
+
+.victory-notes-copied {
+  margin: 8px 0 0;
+  color: #9af0bf;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.info-card,
+.welcome-overlay,
+.victory-modal,
+.inquiry-notebook {
+  touch-action: auto;
 }
 
 .enrichment-title {
@@ -1358,6 +1547,17 @@ body {
     flex-wrap: wrap;
     justify-content: center;
   }
+}
+
+body.is-welcome-open .toolbar,
+body.is-welcome-open .score-hud,
+body.is-welcome-open .intro-pill,
+body.is-welcome-open .hint,
+body.is-victory-open .toolbar,
+body.is-victory-open .score-hud,
+body.is-victory-open .intro-pill,
+body.is-victory-open .hint {
+  visibility: hidden;
 }
 
 [hidden],
