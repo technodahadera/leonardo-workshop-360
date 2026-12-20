@@ -16,6 +16,20 @@
   <div id="app">
     <canvas id="tour-canvas" aria-label="תצוגת 360 מעלות של חדר העבודה של לאונרדו"></canvas>
 
+    <div id="leonardo-stage" class="leonardo-stage" aria-hidden="true">
+      <canvas id="leonardo-canvas" aria-hidden="true"></canvas>
+    </div>
+    <video
+      id="leonardo-video"
+      class="leonardo-video"
+      src="assets/leonardo-entrance-alpha.mp4"
+      muted
+      playsinline
+      webkit-playsinline
+      preload="auto"
+      aria-hidden="true"
+    ></video>
+
     <div id="hotspot-layer" aria-hidden="false"></div>
 
     <div id="loader" class="loader" role="status" aria-live="polite">
@@ -50,6 +64,15 @@
       </button>
       <button type="button" id="btn-fullscreen" class="tool-btn" aria-label="מסך מלא" title="מסך מלא">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <button type="button" id="btn-leonardo" class="tool-btn tool-btn-leonardo" aria-pressed="false" aria-label="הפעל שוב את כניסת לאונרדו" title="הפעל שוב את כניסת לאונרדו">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="9.2" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M4.6 18.2c.5-2.8 2.3-4.3 4.6-4.3s4.1 1.5 4.6 4.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M16.2 9.1v5.8l4.4-2.9z" fill="currentColor"/>
+        </svg>
+        <span>לאונרדו</span>
       </button>
     </nav>
 

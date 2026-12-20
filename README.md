@@ -11,6 +11,7 @@
 - כפתורי זום, סיבוב עדין, איפוס מבט, מסך מלא והצגה/הסתרה של נקודות העניין
 - תמיכה במקלדת: חצים ו־WASD
 - טעינה הדרגתית: קודם תמונת 2K מהירה, ואז 8K במחשב או 4K בנייד
+- כניסה שקופה של לאונרדו דה וינצ׳י כמה שניות אחרי טעינת החדר, עם כפתור ״לאונרדו״ להפעלה חוזרת
 
 ## הרצה מקומית
 
@@ -25,4 +26,4 @@ python3 -m http.server 8080
 1. ממזגים ל־`main`
 2. ב־Settings → Pages בוחרים Deploy from branch: `main` ותיקייה `/ (root)`
 
-הקבצים העיקריים: `index.html`, `css/styles.css`, `js/tour.js`, `assets/workshop-360.jpg` (תצוגה ראשונית), `assets/workshop-360-4k.jpg`, `assets/workshop-360-8k.jpg`.
+הקבצים העיקריים: `index.html`, `css/styles.css`, `js/tour.js`, `js/leonardo-entrance.js`, `assets/workshop-360.jpg` (תצוגה ראשונית), `assets/workshop-360-4k.jpg`, `assets/workshop-360-8k.jpg`, `assets/leonardo-entrance-alpha.mp4`.
