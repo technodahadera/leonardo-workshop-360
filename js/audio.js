@@ -115,3 +115,20 @@ export function stopWind() {
   }
   windNodes = null;
 }
+
+export async function playError() {
+  const audio = await unlockAudio();
+  if (!audio || !master) return;
+  const t = audio.currentTime;
+  tone(audio, 392, t, 0.16, "sine", 0.12);
+  tone(audio, 330, t + 0.12, 0.22, "triangle", 0.1);
+}
+
+export async function playSparkle() {
+  const audio = await unlockAudio();
+  if (!audio || !master) return;
+  const t = audio.currentTime;
+  tone(audio, 988, t, 0.1, "sine", 0.12);
+  tone(audio, 1319, t + 0.07, 0.12, "triangle", 0.1);
+  tone(audio, 1760, t + 0.14, 0.18, "sine", 0.08);
+}

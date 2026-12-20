@@ -1,20 +1,46 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { initLeonardoEntrance } from "./leonardo-entrance.js";
-import { playChime, playHint, playUnlockChord, unlockAudio } from "./audio.js";
+import { playChime, playError, playHint, playSparkle, playUnlockChord, unlockAudio } from "./audio.js";
 import { createParachuteFinale } from "./parachute.js";
 import {
-  QUIZ,
+  HINT_COST as QUIZ_HINT_COST,
+  MAX_SCORE,
+  MIN_SCORE_TO_UNLOCK,
+  POINTS_WRONG,
+  TOTAL_QUESTIONS,
+  BONUS_CLUES,
+  BONUS_RIDDLE_POINTS,
+  BONUS_SCROLL_POINTS,
   WINDOW_HOTSPOT,
+  allBonusCluesCollected,
+  allQuestionsSolved,
+  answerBonusRiddle,
+  answerFallbackBonus,
+  bonusDiscoveryMessage,
+  collectBonusClue,
+  collectedBonusCount,
+  currentFallbackQuestion,
+  isBonusCollected,
+  needsFallbackBonus,
   answerQuestion,
   consumeUnlockAnnouncement,
   deductScore,
+  firstUnsolvedQuestionIndex,
   getScore,
-  isSolved,
+  getStationState,
+  isStationSolved,
   isWindowUnlocked,
+  needsScoreRecovery,
+  pointsNeededToUnlock,
+  recoverMissedQuestions,
   renderQuizCard,
+  renderRecoveryCard,
   renderWindowCard,
   resetQuiz,
+  setCurrentQuestionIndex,
+  setStationTab,
   solvedCount,
+  solvedQuestionCount,
   titleForScore,
 } from "./quiz.js";
 
@@ -26,7 +52,7 @@ const MIN_FOV = 38;
 const MAX_FOV = 92;
 const DEFAULT_FOV = 76;
 const LOOK_PITCH_LIMIT = 78;
-const HINT_COST = 25;
+const HINT_COST = QUIZ_HINT_COST;
 const HINT_FOV = 58;
 const HINT_BEACON_MS = 4500;
 const WINDOW_ZOOM_MS = 350;
@@ -108,6 +134,29 @@ const quizFeedback = document.getElementById("quiz-feedback");
 const quizExplain = document.getElementById("quiz-explain");
 const windowPanel = document.getElementById("window-panel");
 const btnLaunch = document.getElementById("btn-launch-jump");
+const stationTools = document.getElementById("station-tools");
+const tabEnrichment = document.getElementById("tab-enrichment");
+const tabQuestions = document.getElementById("tab-questions");
+const enrichmentPanel = document.getElementById("enrichment-panel");
+const enrichmentTitle = document.getElementById("enrichment-title");
+const enrichmentIntro = document.getElementById("enrichment-intro");
+const enrichmentList = document.getElementById("enrichment-list");
+const questionProgress = document.getElementById("question-progress");
+const questionDots = document.getElementById("question-dots");
+const btnOpenEnrichment = document.getElementById("btn-open-enrichment");
+const btnReadyQuestions = document.getElementById("btn-ready-questions");
+const btnNextQuestion = document.getElementById("btn-next-question");
+const recoveryPanel = document.getElementById("recovery-panel");
+const bonusPanel = document.getElementById("bonus-panel");
+const bonusNote = document.getElementById("bonus-note");
+const bonusFact = document.getElementById("bonus-fact");
+const bonusOptions = document.getElementById("bonus-options");
+const bonusFeedback = document.getElementById("bonus-feedback");
+const bonusExplain = document.getElementById("bonus-explain");
+const fallbackBonusBtn = document.getElementById("btn-fallback-bonus");
+const recoveryCopy = document.getElementById("recovery-copy");
+const recoveryModal = document.getElementById("recovery-modal");
+const victoryQuestions = document.getElementById("victory-questions");
 const scoreValue = document.getElementById("score-value");
 const scoreFill = document.getElementById("score-progress-fill");
 const scoreLabel = document.getElementById("score-progress-label");
@@ -134,6 +183,19 @@ const cardEls = {
   quizExplain,
   windowPanel,
   btnLaunch,
+  stationTools,
+  tabEnrichment,
+  tabQuestions,
+  enrichmentPanel,
+  enrichmentTitle,
+  enrichmentIntro,
+  enrichmentList,
+  questionProgress,
+  questionDots,
+  btnNextQuestion,
+  btnOpenEnrichment,
+  recoveryPanel,
+  bonusPanel,
 };
 
 const renderer = new THREE.WebGLRenderer({
@@ -174,6 +236,8 @@ const state = {
   pinchFov: DEFAULT_FOV,
   activeHotspot: -1,
   activeWindow: false,
+  activeBonusId: null,
+  activeFallback: false,
   jumpActive: false,
   jumpStarting: false,
   hintBeaconIndex: -1,
@@ -192,6 +256,8 @@ const state = {
 
 const hotspotEls = [];
 const hotspotWorld = [];
+const bonusEls = [];
+const bonusWorld = [];
 let windowEl = null;
 let windowWorld = null;
 let parachuteFinale = null;
@@ -306,14 +372,17 @@ function updateHintButton() {
 }
 
 function updateHud(popPoints = 0) {
-  const solved = solvedCount();
-  scoreValue.textContent = `ניקוד: ${getScore()}`;
-  scoreFill.style.width = `${(solved / 6) * 100}%`;
-  scoreLabel.textContent = `${solved}/6 משימות`;
+  const score = getScore();
+  const questions = solvedQuestionCount();
+  const unlocked = isWindowUnlocked();
+  scoreValue.textContent = `ניקוד: ${score} / ${MIN_SCORE_TO_UNLOCK}`;
+  scoreFill.style.width = `${Math.min(100, (score / MIN_SCORE_TO_UNLOCK) * 100)}%`;
+  scoreFill.classList.toggle("is-unlocked", unlocked);
+  scoreLabel.textContent = `${questions}/${TOTAL_QUESTIONS} שאלות`;
   updateHintButton();
   if (popPoints) {
     scorePop.hidden = false;
-    scorePop.textContent = popPoints > 0 ? `+${popPoints}` : `${popPoints}`;
+    scorePop.textContent = popPoints > 0 ? `+${popPoints}` : `${popPoints} נקודות`;
     scorePop.classList.toggle("is-penalty", popPoints < 0);
     scorePop.style.animation = "none";
     scorePop.offsetHeight;
@@ -325,7 +394,7 @@ function updateHud(popPoints = 0) {
 }
 
 function nextUnsolvedHotspotIndex() {
-  return HOTSPOTS.findIndex((item) => !isSolved(item.id));
+  return HOTSPOTS.findIndex((item) => !isStationSolved(item.id));
 }
 
 function clearHintBeacon() {
@@ -398,12 +467,13 @@ async function usePaidHint() {
 
 function refreshHotspotVisuals() {
   hotspotEls.forEach((el, index) => {
-    const solved = isSolved(HOTSPOTS[index].id);
+    const solved = isStationSolved(HOTSPOTS[index].id);
     el.classList.toggle("is-solved", solved);
     if (solved) el.classList.remove("is-hinted");
     el.setAttribute("aria-label", solved ? `${HOTSPOTS[index].title} — הושלם` : HOTSPOTS[index].title);
   });
   updateHintButton();
+  refreshBonusVisuals();
   if (!windowEl) return;
   const unlocked = isWindowUnlocked();
   windowEl.classList.toggle("is-unlocked", unlocked);
@@ -423,7 +493,10 @@ function hideUnlockBanner() {
 }
 
 function showVictory() {
-  victoryScore.textContent = `ניקוד כולל: ${getScore()}`;
+  victoryScore.textContent = `ניקוד כולל: ${getScore()} / ${MAX_SCORE}`;
+  if (victoryQuestions) {
+    victoryQuestions.textContent = `שאלות שנפתרו: ${solvedQuestionCount()}/${TOTAL_QUESTIONS}`;
+  }
   victoryRank.textContent = titleForScore(getScore());
   victoryModal.hidden = false;
   victoryModal.classList.remove("hidden");
@@ -475,9 +548,11 @@ function replayGame() {
   parachuteFinale.stop();
   hideVictory();
   hideUnlockBanner();
+  hideRecoveryModal();
   resetQuiz();
   updateHud();
   refreshHotspotVisuals();
+  refreshBonusVisuals();
   state.jumpActive = false;
   state.jumpStarting = false;
   state.targetFov = DEFAULT_FOV;
@@ -489,6 +564,7 @@ function openHotspot(index) {
   const item = HOTSPOTS[index];
   state.activeHotspot = index;
   state.activeWindow = false;
+  hideRecoveryModal();
   renderQuizCard(item, cardEls);
   cardProgress.textContent = `${index + 1} / ${HOTSPOTS.length}`;
   document.getElementById("btn-prev-hotspot").hidden = false;
@@ -500,6 +576,180 @@ function openHotspot(index) {
   if (windowEl) windowEl.classList.remove("is-active");
   lookAtHotspot(index);
   markInteraction();
+}
+
+function refreshActiveStationCard() {
+  if (state.activeHotspot < 0) return;
+  renderQuizCard(HOTSPOTS[state.activeHotspot], cardEls);
+}
+
+function showRecoveryModal() {
+  if (!recoveryModal) return;
+  recoveryModal.hidden = false;
+  recoveryModal.classList.remove("hidden");
+}
+
+function hideRecoveryModal() {
+  if (!recoveryModal) return;
+  recoveryModal.hidden = true;
+  recoveryModal.classList.add("hidden");
+}
+
+function updateFallbackButton() {
+  if (!fallbackBonusBtn) return;
+  const show = needsFallbackBonus();
+  fallbackBonusBtn.hidden = !show;
+}
+
+function maybeShowRecovery() {
+  if (needsScoreRecovery()) {
+    const needed = pointsNeededToUnlock();
+    if (recoveryCopy) recoveryCopy.textContent = bonusDiscoveryMessage(needed);
+    showHintToast(bonusDiscoveryMessage(needed));
+    updateFallbackButton();
+    showRecoveryModal();
+    return true;
+  }
+  hideRecoveryModal();
+  updateFallbackButton();
+  return false;
+}
+
+function hideStationChrome() {
+  if (stationTools) stationTools.hidden = true;
+  if (enrichmentPanel) enrichmentPanel.hidden = true;
+  if (quizPanel) quizPanel.hidden = true;
+  if (windowPanel) windowPanel.hidden = true;
+  if (recoveryPanel) recoveryPanel.hidden = true;
+}
+
+function renderBonusClueCard(clue) {
+  hideStationChrome();
+  if (bonusPanel) bonusPanel.hidden = false;
+  cardKicker.textContent = clue.kind === "scroll" ? "מגילה חבויה" : "חידת בונוס";
+  cardTitle.textContent = clue.title;
+  cardBody.textContent = clue.kind === "scroll"
+    ? clue.note
+    : "חידת בונוס בלי הורדת נקודות. תשובה נכונה מעניקה +35.";
+  cardQuestion.hidden = clue.kind === "scroll";
+  cardQuestion.textContent = clue.kind === "riddle" ? clue.prompt : "";
+  if (bonusNote) bonusNote.textContent = clue.kind === "scroll" ? clue.note : "";
+  if (bonusFact) bonusFact.textContent = clue.kind === "scroll" ? clue.fact : "";
+  if (bonusOptions) bonusOptions.innerHTML = "";
+  if (bonusFeedback) {
+    bonusFeedback.hidden = true;
+    bonusFeedback.textContent = "";
+  }
+  if (bonusExplain) {
+    bonusExplain.hidden = true;
+    bonusExplain.textContent = "";
+  }
+  if (clue.kind === "riddle" && bonusOptions) {
+    const collected = isBonusCollected(clue.id);
+    clue.options.forEach((label, index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiz-option";
+      btn.dataset.index = String(index);
+      btn.textContent = label;
+      if (collected) {
+        btn.disabled = true;
+        if (index === clue.correct) btn.classList.add("is-correct");
+      }
+      bonusOptions.appendChild(btn);
+    });
+    if (collected && bonusExplain) {
+      bonusExplain.hidden = false;
+      bonusExplain.textContent = clue.explain;
+    }
+  }
+  document.getElementById("btn-prev-hotspot").hidden = true;
+  document.getElementById("btn-next-hotspot").hidden = true;
+  cardProgress.hidden = true;
+  infoCard.hidden = false;
+  infoCard.classList.remove("hidden");
+}
+
+function renderFallbackBonusCard() {
+  const question = currentFallbackQuestion();
+  if (!question) return;
+  hideStationChrome();
+  if (bonusPanel) bonusPanel.hidden = false;
+  cardKicker.textContent = "שאלת בונוס";
+  cardTitle.textContent = "עוד הזדמנות להגיע ל־400";
+  cardBody.textContent = "אין הורדת נקודות. תשובה נכונה מעניקה +25, עד שהחלון ייפתח.";
+  cardQuestion.hidden = false;
+  cardQuestion.textContent = question.prompt;
+  if (bonusNote) bonusNote.textContent = "";
+  if (bonusFact) bonusFact.textContent = "";
+  if (bonusOptions) bonusOptions.innerHTML = "";
+  if (bonusFeedback) {
+    bonusFeedback.hidden = true;
+    bonusFeedback.textContent = "";
+  }
+  if (bonusExplain) {
+    bonusExplain.hidden = true;
+    bonusExplain.textContent = "";
+  }
+  question.options.forEach((label, index) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "quiz-option";
+    btn.dataset.index = String(index);
+    btn.textContent = label;
+    bonusOptions.appendChild(btn);
+  });
+  document.getElementById("btn-prev-hotspot").hidden = true;
+  document.getElementById("btn-next-hotspot").hidden = true;
+  cardProgress.hidden = true;
+  infoCard.hidden = false;
+  infoCard.classList.remove("hidden");
+}
+
+function openBonusClue(id) {
+  const clue = BONUS_CLUES.find((item) => item.id === id);
+  if (!clue) return;
+  state.activeHotspot = -1;
+  state.activeWindow = false;
+  state.activeBonusId = id;
+  state.activeFallback = false;
+  hideRecoveryModal();
+  if (clue.kind === "scroll" && !isBonusCollected(id)) {
+    const result = collectBonusClue(id);
+    if (result.points) {
+      updateHud(result.points);
+      playSparkle();
+    }
+    refreshBonusVisuals();
+    maybeShowRecovery();
+  }
+  renderBonusClueCard(clue);
+  const world = bonusWorld[BONUS_CLUES.findIndex((item) => item.id === id)];
+  if (world) lookAtWorld(world);
+  markInteraction();
+}
+
+function openFallbackBonus() {
+  if (!needsFallbackBonus() && !isWindowUnlocked()) {
+    // still allow if already unlocked? no, only when stuck
+  }
+  if (!needsFallbackBonus()) return;
+  state.activeHotspot = -1;
+  state.activeWindow = false;
+  state.activeBonusId = null;
+  state.activeFallback = true;
+  hideRecoveryModal();
+  renderFallbackBonusCard();
+  markInteraction();
+}
+
+function refreshBonusVisuals() {
+  bonusEls.forEach((el, index) => {
+    const clue = BONUS_CLUES[index];
+    const collected = isBonusCollected(clue.id);
+    el.classList.toggle("is-collected", collected);
+    el.setAttribute("aria-label", collected ? `${clue.title} — נאסף` : clue.title);
+  });
 }
 
 function openWindowHotspot() {
@@ -520,6 +770,9 @@ function openWindowHotspot() {
 function closeCard() {
   state.activeHotspot = -1;
   state.activeWindow = false;
+  state.activeBonusId = null;
+  state.activeFallback = false;
+  if (bonusPanel) bonusPanel.hidden = true;
   infoCard.hidden = true;
   infoCard.classList.add("hidden");
   hotspotEls.forEach((el) => el.classList.remove("is-active"));
@@ -574,9 +827,33 @@ function createHotspots() {
       startJump();
       return;
     }
+    const needed = pointsNeededToUnlock();
+    showHintToast(bonusDiscoveryMessage(needed));
     openWindowHotspot();
   });
   hotspotLayer.appendChild(windowEl);
+
+  BONUS_CLUES.forEach((clue, index) => {
+    const world = uvToWorld(clue.u, clue.v);
+    bonusWorld.push(world);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hotspot is-bonus is-${clue.kind}`;
+    btn.dataset.id = clue.id;
+    btn.setAttribute("aria-label", clue.title);
+    btn.innerHTML = `
+      <span class="hotspot-ring" aria-hidden="true"></span>
+      <span class="hotspot-core" aria-hidden="true"></span>
+      <span class="hotspot-check" aria-hidden="true">✓</span>
+      <span class="hotspot-label">${clue.title}</span>
+    `;
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openBonusClue(clue.id);
+    });
+    hotspotLayer.appendChild(btn);
+    bonusEls.push(btn);
+  });
 }
 
 function updateHotspots() {
@@ -585,6 +862,7 @@ function updateHotspots() {
   camera.getWorldDirection(camDir);
 
   const markers = hotspotEls.map((el, index) => ({ el, world: hotspotWorld[index] }));
+  bonusEls.forEach((el, index) => markers.push({ el, world: bonusWorld[index] }));
   if (windowEl && windowWorld) markers.push({ el: windowEl, world: windowWorld });
 
   markers.forEach(({ el, world }) => {
@@ -852,10 +1130,11 @@ function bindUi() {
     await unlockAudio();
     const item = HOTSPOTS[state.activeHotspot];
     const result = answerQuestion(item, Number(btn.dataset.index));
+    if (result.alreadySolved) return;
     if (result.correct) {
       renderQuizCard(item, cardEls);
       quizExplain.hidden = false;
-      quizExplain.textContent = result.explain || QUIZ[item.id].explain;
+      quizExplain.textContent = result.explain || "";
       if (result.points) {
         updateHud(result.points);
         refreshHotspotVisuals();
@@ -865,12 +1144,110 @@ function bindUi() {
         showUnlockBanner();
         updateHintButton();
       }
+      maybeShowRecovery();
     } else {
       btn.disabled = true;
       btn.classList.add("is-wrong");
       quizFeedback.hidden = false;
-      quizFeedback.textContent = result.hint;
+      quizFeedback.classList.add("is-wrong-feedback");
+      quizFeedback.textContent = `-10 נקודות. ${result.hint} אפשר לפתוח העשרת ידע ולנסות שוב.`;
+      if (result.penalty) updateHud(-result.penalty);
+      playError();
+      maybeShowRecovery();
     }
+  });
+  tabEnrichment?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    setStationTab(HOTSPOTS[state.activeHotspot].id, "enrichment");
+    refreshActiveStationCard();
+  });
+  tabQuestions?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    setStationTab(HOTSPOTS[state.activeHotspot].id, "questions");
+    refreshActiveStationCard();
+  });
+  btnOpenEnrichment?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    setStationTab(HOTSPOTS[state.activeHotspot].id, "enrichment");
+    refreshActiveStationCard();
+  });
+  btnReadyQuestions?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    setStationTab(HOTSPOTS[state.activeHotspot].id, "questions");
+    refreshActiveStationCard();
+  });
+  btnNextQuestion?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    const item = HOTSPOTS[state.activeHotspot];
+    const station = getStationState(item.id);
+    const next = Math.min(4, station.currentIndex + 1);
+    setCurrentQuestionIndex(item.id, next);
+    setStationTab(item.id, "questions");
+    refreshActiveStationCard();
+  });
+  const recoverStations = () => {
+    recoverMissedQuestions();
+    hideRecoveryModal();
+    updateHud();
+    refreshHotspotVisuals();
+    const index = HOTSPOTS.findIndex((item) => !isStationSolved(item.id));
+    if (index >= 0) openHotspot(index);
+    else closeCard();
+  };
+  document.getElementById("btn-recover-stations")?.addEventListener("click", recoverStations);
+  document.getElementById("btn-modal-recover")?.addEventListener("click", recoverStations);
+  document.getElementById("btn-recovery-restart")?.addEventListener("click", replayGame);
+  document.getElementById("btn-modal-restart")?.addEventListener("click", replayGame);
+  bonusOptions?.addEventListener("click", async (event) => {
+    const btn = event.target.closest(".quiz-option");
+    if (!btn) return;
+    await unlockAudio();
+    const choice = Number(btn.dataset.index);
+    if (state.activeFallback) {
+      const result = answerFallbackBonus(choice);
+      if (result.correct) {
+        updateHud(result.points);
+        playSparkle();
+        bonusExplain.hidden = false;
+        bonusExplain.textContent = result.explain || "";
+        refreshHotspotVisuals();
+        if (consumeUnlockAnnouncement()) {
+          showUnlockBanner();
+        }
+        if (needsFallbackBonus()) {
+          window.setTimeout(() => renderFallbackBonusCard(), 700);
+        } else {
+          hideRecoveryModal();
+          maybeShowRecovery();
+        }
+      } else {
+        btn.classList.add("is-wrong");
+        bonusFeedback.hidden = false;
+        bonusFeedback.textContent = result.hint;
+      }
+      return;
+    }
+    if (!state.activeBonusId) return;
+    const result = answerBonusRiddle(state.activeBonusId, choice);
+    if (result.already) return;
+    if (result.correct) {
+      updateHud(result.points);
+      playSparkle();
+      refreshBonusVisuals();
+      refreshHotspotVisuals();
+      const clue = BONUS_CLUES.find((item) => item.id === state.activeBonusId);
+      if (clue) renderBonusClueCard(clue);
+      if (consumeUnlockAnnouncement()) showUnlockBanner();
+      maybeShowRecovery();
+    } else {
+      btn.disabled = true;
+      btn.classList.add("is-wrong");
+      bonusFeedback.hidden = false;
+      bonusFeedback.textContent = result.hint;
+    }
+  });
+  fallbackBonusBtn?.addEventListener("click", () => {
+    openFallbackBonus();
   });
   hintBtn?.addEventListener("click", () => {
     usePaidHint();
@@ -985,6 +1362,7 @@ async function start() {
   bindUi();
   createHotspots();
   refreshHotspotVisuals();
+  refreshBonusVisuals();
   updateHud();
   initHomeView();
   applyCamera();
