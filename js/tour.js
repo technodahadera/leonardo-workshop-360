@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { initLeonardoEntrance } from "./leonardo-entrance.js";
 
 const PANO_PREVIEW_URL = "assets/workshop-360.jpg";
 const PANO_4K_URL = "assets/workshop-360-4k.jpg";
@@ -636,6 +637,7 @@ async function start() {
   createHotspots();
   initHomeView();
   applyCamera();
+  const leonardoEntrance = initLeonardoEntrance();
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
@@ -658,6 +660,7 @@ async function start() {
   loader.classList.add("is-done");
   hideHintSoon();
   tick();
+  leonardoEntrance.scheduleAutoEntrance();
 
   upgradeTexture(material, texture).catch((error) => {
     console.warn("Could not load HD panorama", error);
