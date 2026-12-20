@@ -37,6 +37,7 @@ import {
   renderRecoveryCard,
   renderWindowCard,
   resetQuiz,
+  restoreSavedProgress,
   setCurrentQuestionIndex,
   setStationTab,
   solvedCount,
@@ -156,6 +157,10 @@ const bonusExplain = document.getElementById("bonus-explain");
 const fallbackBonusBtn = document.getElementById("btn-fallback-bonus");
 const recoveryCopy = document.getElementById("recovery-copy");
 const recoveryModal = document.getElementById("recovery-modal");
+const newGameModal = document.getElementById("new-game-modal");
+const newGameBtn = document.getElementById("btn-new-game");
+const confirmNewGameBtn = document.getElementById("btn-confirm-new-game");
+const cancelNewGameBtn = document.getElementById("btn-cancel-new-game");
 const victoryQuestions = document.getElementById("victory-questions");
 const scoreValue = document.getElementById("score-value");
 const scoreFill = document.getElementById("score-progress-fill");
@@ -544,11 +549,32 @@ async function replayJump() {
   await parachuteFinale.replay();
 }
 
-function replayGame() {
+function isNewGameModalOpen() {
+  return Boolean(newGameModal && !newGameModal.hidden);
+}
+
+function hideNewGameModal() {
+  if (!newGameModal) return;
+  newGameModal.hidden = true;
+  newGameModal.classList.add("hidden");
+}
+
+function showNewGameModal() {
+  if (!newGameModal) return;
+  closeCard();
+  hideUnlockBanner();
+  hideRecoveryModal();
+  newGameModal.hidden = false;
+  newGameModal.classList.remove("hidden");
+  cancelNewGameBtn?.focus();
+}
+
+function replayGame({ announce = false } = {}) {
   parachuteFinale.stop();
   hideVictory();
   hideUnlockBanner();
   hideRecoveryModal();
+  hideNewGameModal();
   resetQuiz();
   updateHud();
   refreshHotspotVisuals();
@@ -558,6 +584,7 @@ function replayGame() {
   state.targetFov = DEFAULT_FOV;
   closeCard();
   clearHintBeacon();
+  if (announce) showHintToast("המשחק אופס בהצלחה");
 }
 
 function openHotspot(index) {
@@ -975,6 +1002,11 @@ function onKeyDown(event) {
     event.preventDefault();
   }
   if (key === "escape") {
+    if (isNewGameModalOpen()) {
+      hideNewGameModal();
+      newGameBtn?.focus();
+      return;
+    }
     closeCard();
     hideUnlockBanner();
     return;
@@ -1196,8 +1228,8 @@ function bindUi() {
   };
   document.getElementById("btn-recover-stations")?.addEventListener("click", recoverStations);
   document.getElementById("btn-modal-recover")?.addEventListener("click", recoverStations);
-  document.getElementById("btn-recovery-restart")?.addEventListener("click", replayGame);
-  document.getElementById("btn-modal-restart")?.addEventListener("click", replayGame);
+  document.getElementById("btn-recovery-restart")?.addEventListener("click", () => replayGame());
+  document.getElementById("btn-modal-restart")?.addEventListener("click", () => replayGame());
   bonusOptions?.addEventListener("click", async (event) => {
     const btn = event.target.closest(".quiz-option");
     if (!btn) return;
@@ -1252,6 +1284,22 @@ function bindUi() {
   hintBtn?.addEventListener("click", () => {
     usePaidHint();
   });
+  newGameBtn?.addEventListener("click", () => {
+    showNewGameModal();
+  });
+  cancelNewGameBtn?.addEventListener("click", () => {
+    hideNewGameModal();
+    newGameBtn?.focus();
+  });
+  confirmNewGameBtn?.addEventListener("click", () => {
+    replayGame({ announce: true });
+  });
+  newGameModal?.addEventListener("click", (event) => {
+    if (event.target === newGameModal) {
+      hideNewGameModal();
+      newGameBtn?.focus();
+    }
+  });
   btnLaunch.addEventListener("click", () => startJump());
   document.getElementById("btn-goto-window").addEventListener("click", () => {
     hideUnlockBanner();
@@ -1263,7 +1311,7 @@ function bindUi() {
     replayJump();
   });
   document.getElementById("btn-back-workshop").addEventListener("click", endJumpToWorkshop);
-  document.getElementById("btn-play-again").addEventListener("click", replayGame);
+  document.getElementById("btn-play-again").addEventListener("click", () => replayGame());
 }
 
 function configureTexture(texture) {
@@ -1359,6 +1407,7 @@ function initHomeView() {
 
 async function start() {
   resize();
+  const restored = restoreSavedProgress();
   bindUi();
   createHotspots();
   refreshHotspotVisuals();
@@ -1398,6 +1447,9 @@ async function start() {
   hideHintSoon();
   tick();
   leonardoEntrance.scheduleAutoEntrance();
+  if (restored.showToast) {
+    showHintToast("ההתקדמות שלך שוחזרה אוטומטית");
+  }
 
   upgradeTexture(material, texture).catch((error) => {
     console.warn("Could not load HD panorama", error);

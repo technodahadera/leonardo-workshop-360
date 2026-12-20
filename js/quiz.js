@@ -688,6 +688,236 @@ export function resetBonusState() {
   bonusState.fallbackSolved = 0;
 }
 
+export const PROGRESS_STORAGE_KEY = "leonardo360_progress_v1";
+const PROGRESS_VERSION = 1;
+const MAX_STORED_SCORE = 5000;
+let persistEnabled = true;
+
+function storageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function storageRemove(key) {
+  try {
+    window.localStorage.removeItem(key);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function clampInt(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function uniqueWrongIndexes(raw, optionCount) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  raw.forEach((item) => {
+    const index = Number(item);
+    if (Number.isInteger(index) && index >= 0 && index < optionCount) seen.add(index);
+  });
+  return Array.from(seen);
+}
+
+function serializeQuestion(question) {
+  return {
+    solved: Boolean(question?.solved),
+    missed: Boolean(question?.missed),
+    wrong: Array.from(question?.wrong || []),
+    awarded: Math.max(0, Number(question?.awarded) || 0),
+  };
+}
+
+function serializeStation(id) {
+  const station = progress.get(id);
+  if (!station) {
+    return {
+      currentIndex: 0,
+      tab: "enrichment",
+      enrichmentOpened: false,
+      questions: Array.from({ length: QUESTIONS_PER_STATION }, () => serializeQuestion(emptyQuestionState())),
+    };
+  }
+  return {
+    currentIndex: clampInt(station.currentIndex, 0, QUESTIONS_PER_STATION - 1, 0),
+    tab: station.tab === "questions" ? "questions" : "enrichment",
+    enrichmentOpened: Boolean(station.enrichmentOpened),
+    questions: station.questions.map(serializeQuestion),
+  };
+}
+
+function serializeProgress() {
+  const stations = {};
+  STATION_IDS.forEach((id) => {
+    stations[id] = serializeStation(id);
+  });
+  return {
+    version: PROGRESS_VERSION,
+    score: Math.max(0, Number(score) || 0),
+    unlockAnnounced: Boolean(unlockAnnounced),
+    windowUnlocked: score >= MIN_SCORE_TO_UNLOCK,
+    stations,
+    bonus: {
+      collected: Array.from(bonusState.collected),
+      fallbackIndex: Math.max(0, Number(bonusState.fallbackIndex) || 0),
+      fallbackSolved: Math.max(0, Number(bonusState.fallbackSolved) || 0),
+    },
+  };
+}
+
+function parseQuestion(raw, optionCount) {
+  if (!raw || typeof raw !== "object") return null;
+  const solved = Boolean(raw.solved);
+  const missed = Boolean(raw.missed);
+  const wrong = uniqueWrongIndexes(raw.wrong, optionCount);
+  const awarded = isFiniteNumber(raw.awarded) ? Math.max(0, raw.awarded) : 0;
+  return { solved, missed, wrong: new Set(wrong), awarded };
+}
+
+function parseStation(raw, stationId) {
+  if (!raw || typeof raw !== "object") return null;
+  const content = STATION_CONTENT[stationId];
+  if (!content || !Array.isArray(raw.questions) || raw.questions.length !== QUESTIONS_PER_STATION) {
+    return null;
+  }
+  const questions = [];
+  for (let i = 0; i < QUESTIONS_PER_STATION; i += 1) {
+    const optionCount = content.questions[i]?.options?.length || 0;
+    const parsed = parseQuestion(raw.questions[i], optionCount);
+    if (!parsed) return null;
+    questions.push(parsed);
+  }
+  return {
+    currentIndex: clampInt(raw.currentIndex, 0, QUESTIONS_PER_STATION - 1, 0),
+    tab: raw.tab === "questions" ? "questions" : "enrichment",
+    enrichmentOpened: Boolean(raw.enrichmentOpened),
+    questions,
+  };
+}
+
+function parseBonus(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (!Array.isArray(raw.collected)) return null;
+  const known = new Set(BONUS_CLUES.map((clue) => clue.id));
+  const collected = [];
+  raw.collected.forEach((id) => {
+    if (typeof id === "string" && known.has(id) && !collected.includes(id)) collected.push(id);
+  });
+  return {
+    collected,
+    fallbackIndex: clampInt(raw.fallbackIndex, 0, 10000, 0),
+    fallbackSolved: clampInt(raw.fallbackSolved, 0, 10000, 0),
+  };
+}
+
+function parseSavedProgress(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.version !== PROGRESS_VERSION) return null;
+  if (!isFiniteNumber(raw.score) || raw.score < 0 || raw.score > MAX_STORED_SCORE) return null;
+  if (!raw.stations || typeof raw.stations !== "object") return null;
+
+  const stations = {};
+  for (const id of STATION_IDS) {
+    const parsed = parseStation(raw.stations[id], id);
+    if (!parsed) return null;
+    stations[id] = parsed;
+  }
+
+  const bonus = parseBonus(raw.bonus);
+  if (!bonus) return null;
+
+  return {
+    score: raw.score,
+    unlockAnnounced: Boolean(raw.unlockAnnounced),
+    stations,
+    bonus,
+  };
+}
+
+function savedProgressHasActivity(data) {
+  if (!data) return false;
+  if (data.score > 0) return true;
+  if (data.bonus.collected.length > 0) return true;
+  if (data.bonus.fallbackSolved > 0 || data.bonus.fallbackIndex > 0) return true;
+  return STATION_IDS.some((id) =>
+    data.stations[id].questions.some((question) => question.solved || question.missed || question.wrong.size > 0)
+  );
+}
+
+function savedProgressShouldToast(data) {
+  if (!data) return false;
+  if (data.score > 0) return true;
+  if (data.bonus.collected.length > 0) return true;
+  return STATION_IDS.some((id) => data.stations[id].questions.some((question) => question.solved));
+}
+
+export function saveProgress() {
+  if (!persistEnabled) return false;
+  return storageSet(PROGRESS_STORAGE_KEY, JSON.stringify(serializeProgress()));
+}
+
+export function clearSavedProgress() {
+  return storageRemove(PROGRESS_STORAGE_KEY);
+}
+
+export function restoreSavedProgress() {
+  const rawText = storageGet(PROGRESS_STORAGE_KEY);
+  if (!rawText) return { restored: false, showToast: false };
+
+  let parsedJson = null;
+  try {
+    parsedJson = JSON.parse(rawText);
+  } catch (_) {
+    clearSavedProgress();
+    return { restored: false, showToast: false };
+  }
+
+  const data = parseSavedProgress(parsedJson);
+  if (!data || !savedProgressHasActivity(data)) {
+    if (!data) clearSavedProgress();
+    return { restored: false, showToast: false };
+  }
+
+  persistEnabled = false;
+  try {
+    progress.clear();
+    resetBonusState();
+    score = data.score;
+    unlockAnnounced = data.unlockAnnounced || data.score >= MIN_SCORE_TO_UNLOCK;
+    STATION_IDS.forEach((id) => {
+      progress.set(id, data.stations[id]);
+    });
+    data.bonus.collected.forEach((id) => bonusState.collected.add(id));
+    bonusState.fallbackIndex = data.bonus.fallbackIndex;
+    bonusState.fallbackSolved = data.bonus.fallbackSolved;
+  } finally {
+    persistEnabled = true;
+  }
+
+  saveProgress();
+  return { restored: true, showToast: savedProgressShouldToast(data) };
+}
+
 export function isBonusCollected(id) {
   return bonusState.collected.has(id);
 }
@@ -707,6 +937,7 @@ export function collectBonusClue(id) {
   if (clue.kind === "scroll") {
     bonusState.collected.add(id);
     addScore(BONUS_SCROLL_POINTS);
+    saveProgress();
     return { already: false, points: BONUS_SCROLL_POINTS, clue };
   }
   return { already: false, points: 0, clue, needsAnswer: true };
@@ -719,6 +950,7 @@ export function answerBonusRiddle(id, choiceIndex) {
   if (choiceIndex === clue.correct) {
     bonusState.collected.add(id);
     addScore(BONUS_RIDDLE_POINTS);
+    saveProgress();
     return { correct: true, points: BONUS_RIDDLE_POINTS, explain: clue.explain, hint: clue.hint };
   }
   return { correct: false, points: 0, penalty: 0, hint: clue.hint };
@@ -740,6 +972,7 @@ export function answerFallbackBonus(choiceIndex) {
     addScore(FALLBACK_BONUS_POINTS);
     bonusState.fallbackSolved += 1;
     bonusState.fallbackIndex += 1;
+    saveProgress();
     return { correct: true, points: FALLBACK_BONUS_POINTS, explain: question.explain };
   }
   return { correct: false, points: 0, penalty: 0, hint: "נסו תשובה אחרת — אין כאן הורדת נקודות." };
@@ -846,12 +1079,14 @@ export function needsScoreRecovery() {
 export function addScore(points) {
   const gain = Math.max(0, Number(points) || 0);
   score += gain;
+  saveProgress();
   return score;
 }
 
 export function deductScore(points) {
   const cost = Math.max(0, Number(points) || 0);
   score = Math.max(0, score - cost);
+  saveProgress();
   return score;
 }
 
@@ -860,11 +1095,13 @@ export function resetQuiz() {
   score = 0;
   unlockAnnounced = false;
   resetBonusState();
+  clearSavedProgress();
 }
 
 export function consumeUnlockAnnouncement() {
   if (!isWindowUnlocked() || unlockAnnounced) return false;
   unlockAnnounced = true;
+  saveProgress();
   return true;
 }
 
@@ -872,6 +1109,7 @@ export function setStationTab(id, tab) {
   const station = ensureStation(id);
   station.tab = tab === "questions" ? "questions" : "enrichment";
   if (station.tab === "enrichment") station.enrichmentOpened = true;
+  saveProgress();
   return station.tab;
 }
 
@@ -879,6 +1117,7 @@ export function setCurrentQuestionIndex(id, index) {
   const station = ensureStation(id);
   const next = Math.max(0, Math.min(QUESTIONS_PER_STATION - 1, Number(index) || 0));
   station.currentIndex = next;
+  saveProgress();
   return station.currentIndex;
 }
 
@@ -912,6 +1151,7 @@ export function recoverMissedQuestions() {
     });
     resetCount = TOTAL_QUESTIONS;
   }
+  saveProgress();
   return resetCount;
 }
 
@@ -1021,6 +1261,7 @@ export function answerQuestion(item, choiceIndex) {
     state.solved = true;
     state.awarded = points;
     addScore(points);
+    saveProgress();
     return {
       alreadySolved: false,
       correct: true,
@@ -1037,6 +1278,7 @@ export function answerQuestion(item, choiceIndex) {
   state.wrong.add(choiceIndex);
   const before = score;
   deductScore(POINTS_WRONG);
+  saveProgress();
   const penalty = before - score;
   return {
     alreadySolved: false,
