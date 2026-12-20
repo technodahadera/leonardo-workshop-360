@@ -77,11 +77,11 @@
     </nav>
 
     <div id="score-hud" class="score-hud glass" aria-live="polite">
-      <span id="score-value">ניקוד: 0</span>
+      <span id="score-value">ניקוד: 0 / 400</span>
       <div class="score-progress" aria-hidden="true">
         <div id="score-progress-fill" class="score-progress-fill"></div>
       </div>
-      <span id="score-progress-label">0/6 משימות</span>
+      <span id="score-progress-label">0/30 שאלות</span>
       <button type="button" id="btn-hint" class="hint-btn" aria-label="רמז תמורת 25 נקודות">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 18h6M10 21h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
@@ -108,14 +108,43 @@
       </div>
       <h2 id="card-title"></h2>
       <p id="card-body" class="card-body"></p>
+      <div id="station-tools" class="station-tools" hidden>
+        <div class="station-tabs" role="tablist" aria-label="העשרת ידע ושאלות">
+          <button type="button" id="tab-enrichment" class="station-tab is-active" role="tab" aria-selected="true">📚 העשרת ידע</button>
+          <button type="button" id="tab-questions" class="station-tab" role="tab" aria-selected="false">❓ שאלות (0/5)</button>
+        </div>
+        <div id="question-progress-row" class="question-progress-row">
+          <span id="question-progress">שאלה 1 מתוך 5</span>
+          <div id="question-dots" class="question-dots" aria-hidden="true"></div>
+        </div>
+        <button type="button" id="btn-open-enrichment" class="enrichment-cta">העשרת ידע לפני שעונים</button>
+      </div>
+      <div id="enrichment-panel" class="enrichment-panel" hidden>
+        <h3 id="enrichment-title" class="enrichment-title"></h3>
+        <p id="enrichment-intro" class="enrichment-intro"></p>
+        <ul id="enrichment-list" class="enrichment-list"></ul>
+        <button type="button" id="btn-ready-questions" class="gold-btn">מוכן לשאלות!</button>
+      </div>
       <p id="card-question" class="card-question"></p>
       <div id="quiz-panel" class="quiz-panel">
         <div id="quiz-options" class="quiz-options"></div>
         <p id="quiz-feedback" class="quiz-feedback" hidden></p>
         <p id="quiz-explain" class="quiz-explain" hidden></p>
+        <button type="button" id="btn-next-question" class="gold-btn next-question-btn" hidden>השאלה הבאה</button>
       </div>
       <div id="window-panel" class="window-panel" hidden>
         <button type="button" id="btn-launch-jump" class="gold-btn" hidden>פתיחת החלון וקפיצה!</button>
+      </div>
+      <div id="bonus-panel" class="bonus-panel" hidden>
+        <p id="bonus-note" class="bonus-note"></p>
+        <p id="bonus-fact" class="bonus-fact"></p>
+        <div id="bonus-options" class="quiz-options"></div>
+        <p id="bonus-feedback" class="quiz-feedback" hidden></p>
+        <p id="bonus-explain" class="quiz-explain" hidden></p>
+      </div>
+      <div id="recovery-panel" class="recovery-panel" hidden>
+        <button type="button" id="btn-recover-stations" class="gold-btn">חזרה לתחנות עם טעויות</button>
+        <button type="button" id="btn-recovery-restart" class="nav-btn">התחל משחק חדש</button>
       </div>
       <div class="card-nav">
         <button type="button" id="btn-prev-hotspot" class="nav-btn">הקודם</button>
@@ -125,8 +154,21 @@
     </aside>
 
     <div id="unlock-banner" class="unlock-banner glass hidden" hidden role="dialog" aria-labelledby="unlock-title">
-      <p id="unlock-title">כל הכבוד! החלון נפתח — מוכנים לקפוץ עם המצנח של לאונרדו?</p>
+      <p id="unlock-title">כל הכבוד! החלון נפתח. אפשר לקפוץ עם המצנח עכשיו, או להמשיך לענות על שאלות כדי להגיע עד 600 נקודות.</p>
       <button type="button" id="btn-goto-window" class="gold-btn">אל החלון!</button>
+    </div>
+
+    <div id="recovery-modal" class="recovery-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+      <div class="recovery-card glass">
+        <p class="card-kicker">עוד הזדמנות</p>
+        <h2 id="recovery-title">החלון עדיין נעול</h2>
+        <p id="recovery-copy">חסרות לך עוד נקודות לפתיחת החלון! חפש רמזי בונוס חבויים על רצפת החדר, מתחת לשולחן ועל המדפים — כל גילוי מעניק נקודות בונוס!</p>
+        <div class="recovery-actions">
+          <button type="button" id="btn-modal-recover" class="gold-btn">חזרה לתחנות עם טעויות</button>
+          <button type="button" id="btn-fallback-bonus" class="gold-btn" hidden>שאלת בונוס (+25)</button>
+          <button type="button" id="btn-modal-restart" class="nav-btn">התחל משחק חדש</button>
+        </div>
+      </div>
     </div>
 
     <div id="jump-overlay" class="jump-overlay hidden" hidden aria-hidden="true">
@@ -154,6 +196,7 @@
         <p class="card-kicker">נחיתה רכה</p>
         <h2 id="victory-title">כל הכבוד!</h2>
         <p id="victory-score" class="victory-score"></p>
+        <p id="victory-questions" class="victory-questions"></p>
         <p id="victory-rank" class="victory-rank"></p>
         <p class="victory-fact">בשנת 2000 נבדק בהצלחה מצנח הפירמידה שלאונרדו שרטט בסביבות 1485, והתברר שהרעיון עובד גם במציאות.</p>
         <div class="victory-actions">
