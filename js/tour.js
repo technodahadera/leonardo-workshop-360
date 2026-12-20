@@ -39,10 +39,15 @@ import {
   resetQuiz,
   restoreSavedProgress,
   setCurrentQuestionIndex,
+  setInquiryNote,
   setStationTab,
   solvedCount,
   solvedQuestionCount,
   titleForScore,
+  formatInquiryNotesForCopy,
+  getInquiryNotes,
+  hasInquiryNotes,
+  INQUIRY_STATION_IDS,
 } from "./quiz.js";
 
 const PANO_PREVIEW_URL = "assets/workshop-360.jpg";
@@ -138,6 +143,14 @@ const btnLaunch = document.getElementById("btn-launch-jump");
 const stationTools = document.getElementById("station-tools");
 const tabEnrichment = document.getElementById("tab-enrichment");
 const tabQuestions = document.getElementById("tab-questions");
+const tabInquiry = document.getElementById("tab-inquiry");
+const inquiryPanel = document.getElementById("inquiry-panel");
+const inquiryTitle = document.querySelector("#inquiry-panel .inquiry-title");
+const inquiryPrompts = document.getElementById("inquiry-prompts");
+const inquiryNotebook = document.getElementById("inquiry-notebook");
+const questionProgressRow = document.getElementById("question-progress-row");
+const welcomeOverlay = document.getElementById("welcome-overlay");
+const enterWorkshopBtn = document.getElementById("btn-enter-workshop");
 const enrichmentPanel = document.getElementById("enrichment-panel");
 const enrichmentTitle = document.getElementById("enrichment-title");
 const enrichmentIntro = document.getElementById("enrichment-intro");
@@ -177,6 +190,10 @@ const jumpCaption = document.getElementById("jump-caption");
 const victoryModal = document.getElementById("victory-modal");
 const victoryScore = document.getElementById("victory-score");
 const victoryRank = document.getElementById("victory-rank");
+const victoryNotes = document.getElementById("victory-notes");
+const victoryNotesList = document.getElementById("victory-notes-list");
+const copyNotesBtn = document.getElementById("btn-copy-notes");
+const victoryNotesCopied = document.getElementById("victory-notes-copied");
 const cardEls = {
   cardKicker,
   cardTitle,
@@ -191,6 +208,12 @@ const cardEls = {
   stationTools,
   tabEnrichment,
   tabQuestions,
+  tabInquiry,
+  inquiryPanel,
+  inquiryTitle,
+  inquiryPrompts,
+  inquiryNotebook,
+  questionProgressRow,
   enrichmentPanel,
   enrichmentTitle,
   enrichmentIntro,
@@ -267,6 +290,7 @@ let windowEl = null;
 let windowWorld = null;
 let parachuteFinale = null;
 const clock = new THREE.Clock();
+let leonardoEntranceApi = null;
 const tmpVec = new THREE.Vector3();
 const camDir = new THREE.Vector3();
 
@@ -497,19 +521,51 @@ function hideUnlockBanner() {
   unlockBanner.classList.add("hidden");
 }
 
+const INQUIRY_NOTE_TITLES = {
+  pyramid: "המצנח",
+  flight: "מכונת התעופה",
+  anatomy: "האנטומיה",
+};
+
+function renderVictoryNotes() {
+  if (!victoryNotes || !victoryNotesList) return;
+  const notes = getInquiryNotes();
+  const hasNotes = hasInquiryNotes();
+  victoryNotes.hidden = !hasNotes;
+  victoryNotesList.innerHTML = "";
+  if (victoryNotesCopied) victoryNotesCopied.hidden = true;
+  if (!hasNotes) return;
+  INQUIRY_STATION_IDS.forEach((id) => {
+    const text = String(notes[id] || "").trim();
+    if (!text) return;
+    const article = document.createElement("article");
+    article.className = "victory-note-card";
+    const heading = document.createElement("h4");
+    heading.textContent = INQUIRY_NOTE_TITLES[id] || id;
+    const body = document.createElement("p");
+    body.textContent = text;
+    article.append(heading, body);
+    victoryNotesList.appendChild(article);
+  });
+}
+
 function showVictory() {
   victoryScore.textContent = `ניקוד כולל: ${getScore()} / ${MAX_SCORE}`;
   if (victoryQuestions) {
     victoryQuestions.textContent = `שאלות שנפתרו: ${solvedQuestionCount()}/${TOTAL_QUESTIONS}`;
   }
   victoryRank.textContent = titleForScore(getScore());
+  renderVictoryNotes();
   victoryModal.hidden = false;
   victoryModal.classList.remove("hidden");
+  document.body.classList.add("is-victory-open");
+  victoryModal.querySelector(".victory-card")?.scrollTo(0, 0);
 }
 
 function hideVictory() {
   victoryModal.hidden = true;
   victoryModal.classList.add("hidden");
+  document.body.classList.remove("is-victory-open");
 }
 
 function wait(ms) {
@@ -576,6 +632,10 @@ function replayGame({ announce = false } = {}) {
   hideRecoveryModal();
   hideNewGameModal();
   resetQuiz();
+  if (inquiryNotebook) {
+    inquiryNotebook.value = "";
+    inquiryNotebook.dataset.stationId = "";
+  }
   updateHud();
   refreshHotspotVisuals();
   refreshBonusVisuals();
@@ -599,6 +659,7 @@ function openHotspot(index) {
   cardProgress.hidden = false;
   infoCard.hidden = false;
   infoCard.classList.remove("hidden");
+  infoCard.scrollTop = 0;
   hotspotEls.forEach((el, i) => el.classList.toggle("is-active", i === index));
   if (windowEl) windowEl.classList.remove("is-active");
   lookAtHotspot(index);
@@ -608,6 +669,7 @@ function openHotspot(index) {
 function refreshActiveStationCard() {
   if (state.activeHotspot < 0) return;
   renderQuizCard(HOTSPOTS[state.activeHotspot], cardEls);
+  infoCard.scrollTop = 0;
 }
 
 function showRecoveryModal() {
@@ -645,9 +707,35 @@ function maybeShowRecovery() {
 function hideStationChrome() {
   if (stationTools) stationTools.hidden = true;
   if (enrichmentPanel) enrichmentPanel.hidden = true;
+  if (inquiryPanel) inquiryPanel.hidden = true;
+  if (tabInquiry) tabInquiry.hidden = true;
   if (quizPanel) quizPanel.hidden = true;
   if (windowPanel) windowPanel.hidden = true;
   if (recoveryPanel) recoveryPanel.hidden = true;
+}
+
+function isWelcomeOpen() {
+  return Boolean(welcomeOverlay && !welcomeOverlay.hidden && !welcomeOverlay.classList.contains("hidden"));
+}
+
+function hideWelcomeOverlay() {
+  if (!welcomeOverlay) return;
+  welcomeOverlay.hidden = true;
+  welcomeOverlay.classList.add("hidden");
+  document.body.classList.remove("is-welcome-open");
+}
+
+function showWelcomeOverlay() {
+  if (!welcomeOverlay) return;
+  welcomeOverlay.hidden = false;
+  welcomeOverlay.classList.remove("hidden");
+  document.body.classList.add("is-welcome-open");
+}
+
+function isTypingTarget(target) {
+  if (!target || !(target instanceof Element)) return false;
+  const tag = target.tagName;
+  return tag === "TEXTAREA" || tag === "INPUT" || target.isContentEditable;
 }
 
 function renderBonusClueCard(clue) {
@@ -655,6 +743,7 @@ function renderBonusClueCard(clue) {
   if (bonusPanel) bonusPanel.hidden = false;
   cardKicker.textContent = clue.kind === "scroll" ? "מגילה חבויה" : "חידת בונוס";
   cardTitle.textContent = clue.title;
+  cardBody.hidden = false;
   cardBody.textContent = clue.kind === "scroll"
     ? clue.note
     : "חידת בונוס בלי הורדת נקודות. תשובה נכונה מעניקה +35.";
@@ -704,6 +793,7 @@ function renderFallbackBonusCard() {
   if (bonusPanel) bonusPanel.hidden = false;
   cardKicker.textContent = "שאלת בונוס";
   cardTitle.textContent = "עוד הזדמנות להגיע ל־400";
+  cardBody.hidden = false;
   cardBody.textContent = "אין הורדת נקודות. תשובה נכונה מעניקה +25, עד שהחלון ייפתח.";
   cardQuestion.hidden = false;
   cardQuestion.textContent = question.prompt;
@@ -997,6 +1087,12 @@ function onTouchMove(event) {
 
 function onKeyDown(event) {
   if (state.jumpActive) return;
+  if (isTypingTarget(event.target)) {
+    if (event.key === "Escape") {
+      event.target.blur();
+    }
+    return;
+  }
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "+", "=", "-", "_"].includes(key)) {
     event.preventDefault();
@@ -1005,6 +1101,11 @@ function onKeyDown(event) {
     if (isNewGameModalOpen()) {
       hideNewGameModal();
       newGameBtn?.focus();
+      return;
+    }
+    if (isWelcomeOpen()) {
+      hideWelcomeOverlay();
+      leonardoEntranceApi?.scheduleAutoEntrance();
       return;
     }
     closeCard();
@@ -1198,6 +1299,21 @@ function bindUi() {
     setStationTab(HOTSPOTS[state.activeHotspot].id, "questions");
     refreshActiveStationCard();
   });
+  tabInquiry?.addEventListener("click", () => {
+    if (state.activeHotspot < 0) return;
+    setStationTab(HOTSPOTS[state.activeHotspot].id, "inquiry");
+    refreshActiveStationCard();
+  });
+  inquiryNotebook?.addEventListener("input", () => {
+    const stationId = inquiryNotebook.dataset.stationId;
+    if (!stationId) return;
+    setInquiryNote(stationId, inquiryNotebook.value);
+  });
+  enterWorkshopBtn?.addEventListener("click", () => {
+    hideWelcomeOverlay();
+    leonardoEntranceApi?.scheduleAutoEntrance();
+    enterWorkshopBtn.blur();
+  });
   btnOpenEnrichment?.addEventListener("click", () => {
     if (state.activeHotspot < 0) return;
     setStationTab(HOTSPOTS[state.activeHotspot].id, "enrichment");
@@ -1312,6 +1428,29 @@ function bindUi() {
   });
   document.getElementById("btn-back-workshop").addEventListener("click", endJumpToWorkshop);
   document.getElementById("btn-play-again").addEventListener("click", () => replayGame());
+  copyNotesBtn?.addEventListener("click", async () => {
+    const text = formatInquiryNotesForCopy();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.setAttribute("readonly", "");
+      helper.style.position = "fixed";
+      helper.style.opacity = "0";
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand("copy");
+      helper.remove();
+    }
+    if (victoryNotesCopied) {
+      victoryNotesCopied.hidden = false;
+      window.setTimeout(() => {
+        if (victoryNotesCopied) victoryNotesCopied.hidden = true;
+      }, 2200);
+    }
+  });
 }
 
 function configureTexture(texture) {
@@ -1416,6 +1555,7 @@ async function start() {
   initHomeView();
   applyCamera();
   const leonardoEntrance = initLeonardoEntrance();
+  leonardoEntranceApi = leonardoEntrance;
   parachuteFinale = createParachuteFinale({
     overlay: jumpOverlay,
     video: jumpVideo,
@@ -1446,7 +1586,12 @@ async function start() {
   loader.classList.add("is-done");
   hideHintSoon();
   tick();
-  leonardoEntrance.scheduleAutoEntrance();
+  if (welcomeOverlay) {
+    showWelcomeOverlay();
+    enterWorkshopBtn?.focus();
+  } else {
+    leonardoEntrance.scheduleAutoEntrance();
+  }
   if (restored.showToast) {
     showHintToast("ההתקדמות שלך שוחזרה אוטומטית");
   }
