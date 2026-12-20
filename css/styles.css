@@ -442,6 +442,15 @@ body {
   display: none;
 }
 
+.hotspot.is-window.is-unlocked {
+  width: 36px;
+  height: 36px;
+}
+
+.hotspot.is-window.is-unlocked .hotspot-label {
+  opacity: 1;
+}
+
 .hotspot-label {
   position: absolute;
   top: calc(100% + 6px);
@@ -873,6 +882,11 @@ body {
   .hotspot-label {
     display: none;
   }
+}
+
+[hidden],
+.hidden {
+  display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -153,18 +153,33 @@ export function createParachuteJump({ canvas, overlay, altitudeEl, hintEl, onBon
     ctx.save();
     ctx.translate(x, ground);
     ctx.scale(scale, scale);
-    ctx.fillStyle = "#d9c7a4";
-    ctx.fillRect(-28, -46, 56, 46);
-    ctx.fillStyle = "#c45a3a";
+    ctx.fillStyle = "#efe2c6";
+    ctx.fillRect(-54, -38, 108, 38);
+    ctx.fillStyle = "#d7c4a0";
+    ctx.fillRect(-18, -78, 36, 42);
+    ctx.fillStyle = "#c24b32";
     ctx.beginPath();
-    ctx.ellipse(0, -50, 30, 22, 0, Math.PI, 0);
+    ctx.moveTo(-34, -78);
+    ctx.quadraticCurveTo(-30, -128, 0, -142);
+    ctx.quadraticCurveTo(30, -128, 34, -78);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#efe4cc";
-    ctx.fillRect(-4, -78, 8, 16);
+    ctx.strokeStyle = "rgba(255, 236, 200, 0.55)";
+    ctx.lineWidth = 1.4;
+    for (let i = -2; i <= 2; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(i * 10, -80);
+      ctx.quadraticCurveTo(i * 8, -118, 0, -140);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#f4ead4";
+    ctx.fillRect(-5, -158, 10, 18);
     ctx.fillStyle = "#e8b85c";
     ctx.beginPath();
-    ctx.arc(0, -80, 4, 0, Math.PI * 2);
+    ctx.arc(0, -162, 5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#c9b48a";
+    ctx.fillRect(42, -92, 12, 92);
     ctx.restore();
   }
 
@@ -197,16 +212,16 @@ export function createParachuteJump({ canvas, overlay, altitudeEl, hintEl, onBon
     drawCloud(width * 0.18 - cloudShift * 0.2, height * 0.16, 1.1);
     drawCloud(width * 0.55 - cloudShift * 0.12, height * 0.22, 0.8, 0.75);
     drawCloud(width * 0.86 - cloudShift * 0.18, height * 0.12, 1.3, 0.8);
-    drawHills(camX * 18, horizon - 18, "#8fb56a", 28, 0.008);
-    drawHills(camX * 34, horizon + 18, "#6f9a4e", 36, 0.01);
-    drawRiver(camX * 50, horizon + 46);
-    drawVillage(camX * 70, horizon + 78);
-    drawDuomo(width * 0.62 + camX * 12, horizon + 70, lerp(0.7, 1.35, progress));
-    for (let i = 0; i < 7; i += 1) {
-      const x = ((i * 160 + camX * 90) % (width + 80)) - 20;
-      drawCypress(x, horizon + 92 + (i % 3) * 8, 0.85 + (i % 3) * 0.12);
+    drawHills(camX * 18, horizon - 28, "#9bbb6d", 34, 0.007);
+    drawHills(camX * 34, horizon + 8, "#6f9a4e", 30, 0.01);
+    drawRiver(camX * 50, horizon + 38);
+    drawVillage(camX * 70, horizon + 86);
+    drawDuomo(width * 0.58 + camX * 16, horizon + 92, lerp(0.95, 1.7, progress));
+    for (let i = 0; i < 9; i += 1) {
+      const x = ((i * 150 + camX * 90) % (width + 80)) - 20;
+      drawCypress(x, horizon + 108 + (i % 3) * 10, 1.05 + (i % 3) * 0.16);
     }
-    drawHills(camX * 80, lerp(horizon + 120, height * 0.86, progress), "#c2a15a", 18, 0.012);
+    drawHills(camX * 80, lerp(horizon + 150, height * 0.9, progress), "#c9a45a", 16, 0.012);
     const birdT = performance.now() / 180;
     drawBird(width * 0.3 + Math.sin(birdT) * 20, height * 0.28, Math.sin(birdT * 2) * 3);
     drawBird(width * 0.48 + Math.cos(birdT * 0.8) * 16, height * 0.24, Math.cos(birdT * 2) * 3);
@@ -426,6 +441,9 @@ export function createParachuteJump({ canvas, overlay, altitudeEl, hintEl, onBon
     });
     const sway = Math.sin(performance.now() / 420) * 0.7 + steer * 0.5;
     drawParachute(1, sway);
+    ctx.fillStyle = "rgba(90, 58, 28, 0.55)";
+    ctx.fillRect(width * 0.46, height * 0.9, 8, height * 0.1);
+    ctx.fillRect(width * 0.53, height * 0.9, 8, height * 0.1);
   }
 
   function frame(now) {
