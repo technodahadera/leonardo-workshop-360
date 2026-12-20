@@ -76,9 +76,21 @@
       </button>
     </nav>
 
+    <div id="score-hud" class="score-hud glass" aria-live="polite">
+      <span id="score-value">ניקוד: 0</span>
+      <div class="score-progress" aria-hidden="true">
+        <div id="score-progress-fill" class="score-progress-fill"></div>
+      </div>
+      <span id="score-progress-label">0/6 משימות</span>
+      <span class="score-goal" title="פתיחת החלון והמצנח" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 19V9.5C5 6.5 8 4 12 4s7 2.5 7 5.5V19" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 19v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4v3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+      </span>
+      <span id="score-pop" class="score-pop" hidden></span>
+    </div>
+
     <p id="hd-pill" class="hd-pill glass" role="status" aria-live="polite" hidden>טוען איכות גבוהה...</p>
 
-    <p id="hint" class="hint glass">לחצו על נקודת זהב כדי לשאול שאלה</p>
+    <p id="hint" class="hint glass">לחצו על נקודת זהב כדי לענות על שאלה</p>
 
     <aside id="info-card" class="info-card glass hidden" role="dialog" aria-modal="false" aria-labelledby="card-title" hidden>
       <div class="card-top">
@@ -88,12 +100,45 @@
       <h2 id="card-title"></h2>
       <p id="card-body" class="card-body"></p>
       <p id="card-question" class="card-question"></p>
+      <div id="quiz-panel" class="quiz-panel">
+        <div id="quiz-options" class="quiz-options"></div>
+        <p id="quiz-feedback" class="quiz-feedback" hidden></p>
+        <p id="quiz-explain" class="quiz-explain" hidden></p>
+      </div>
+      <div id="window-panel" class="window-panel" hidden>
+        <button type="button" id="btn-launch-jump" class="gold-btn" hidden>פתיחת החלון וקפיצה!</button>
+      </div>
       <div class="card-nav">
         <button type="button" id="btn-prev-hotspot" class="nav-btn">הקודם</button>
         <span id="card-progress" class="card-progress"></span>
         <button type="button" id="btn-next-hotspot" class="nav-btn">הבא</button>
       </div>
     </aside>
+
+    <div id="unlock-banner" class="unlock-banner glass hidden" hidden role="dialog" aria-labelledby="unlock-title">
+      <p id="unlock-title">כל הכבוד! החלון נפתח — מוכנים לקפוץ עם המצנח של לאונרדו?</p>
+      <button type="button" id="btn-goto-window" class="gold-btn">אל החלון!</button>
+    </div>
+
+    <div id="jump-overlay" class="jump-overlay hidden" hidden>
+      <canvas id="jump-canvas" aria-label="קפיצה עם המצנח הפירמידלי של לאונרדו"></canvas>
+      <p id="jump-altitude" class="jump-altitude glass">גובה: 250 מ׳</p>
+      <p id="jump-hint" class="jump-hint glass">התריסים נפתחים אל אור טוסקנה…</p>
+    </div>
+
+    <div id="victory-modal" class="victory-modal hidden" hidden role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="victory-card glass">
+        <p class="card-kicker">נחיתה רכה</p>
+        <h2 id="victory-title">כל הכבוד!</h2>
+        <p id="victory-score" class="victory-score"></p>
+        <p id="victory-rank" class="victory-rank"></p>
+        <p class="victory-fact">בשנת 2000 נבדק בהצלחה מצנח הפירמידה שלאונרדו שרטט בסביבות 1485, והתברר שהרעיון עובד גם במציאות.</p>
+        <div class="victory-actions">
+          <button type="button" id="btn-back-workshop" class="nav-btn">חזרה לחדר העבודה</button>
+          <button type="button" id="btn-play-again" class="gold-btn">שחק שוב</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <noscript>
