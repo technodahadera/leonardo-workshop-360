@@ -71,6 +71,15 @@ export async function playBonus() {
   tone(audio, 1319, t + 0.06, 0.16, "sine", 0.1);
 }
 
+export async function playHint() {
+  const audio = await unlockAudio();
+  if (!audio || !master) return;
+  const t = audio.currentTime;
+  tone(audio, 659, t, 0.11, "triangle", 0.12);
+  tone(audio, 880, t + 0.07, 0.16, "sine", 0.1);
+  tone(audio, 1175, t + 0.14, 0.2, "sine", 0.08);
+}
+
 export async function startWind() {
   const audio = await unlockAudio();
   if (!audio || !master || windNodes) return;

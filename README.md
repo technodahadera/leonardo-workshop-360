@@ -8,7 +8,8 @@
 
 - צפייה ב־360° עם גרירה, מגע, אינרציה, זום בגלגלת ובצביטה
 - נקודות עניין זהובות עם שאלות אמריקאיות בעברית, ניקוד ומעקב התקדמות על מכונת התעופה, המחברות, דגם הפירמידה, כן הציור, חלונות טוסקנה ומודל האנטומיה
-- אחרי פתרון 6 המשימות נפתח חלון טוסקנה מקושת, ואפשר לקפוץ בגוף ראשון עם המצנח הפירמידלי של לאונרדו
+- כפתור ״רמז (-25)״ שמוריד ניקוד ומפנה את המצלמה אל התחנה הבאה שעדיין לא נפתרה
+- אחרי פתרון 6 המשימות נפתח חלון טוסקנה מקושת, ואפשר לצפות בסרטון הקפיצה עם המצנח של לאונרדו מעל טוסקנה ופירנצה
 - כפתורי זום, סיבוב עדין, איפוס מבט, מסך מלא והצגה/הסתרה של נקודות העניין
 - תמיכה במקלדת: חצים ו־WASD
 - טעינה הדרגתית: קודם תמונת 2K מהירה, ואז 8K במחשב או 4K בנייד
@@ -27,4 +28,4 @@ python3 -m http.server 8080
 1. ממזגים ל־`main`
 2. ב־Settings → Pages בוחרים Deploy from branch: `main` ותיקייה `/ (root)`
 
-הקבצים העיקריים: `index.html`, `css/styles.css`, `js/tour.js`, `js/quiz.js`, `js/parachute.js`, `js/audio.js`, `js/leonardo-entrance.js`, `assets/workshop-360.jpg` (תצוגה ראשונית), `assets/workshop-360-4k.jpg`, `assets/workshop-360-8k.jpg`, `assets/leonardo-entrance-alpha.mp4`.
+הקבצים העיקריים: `index.html`, `css/styles.css`, `js/tour.js`, `js/quiz.js`, `js/parachute.js`, `js/audio.js`, `js/leonardo-entrance.js`, `assets/workshop-360.jpg` (תצוגה ראשונית), `assets/workshop-360-4k.jpg`, `assets/workshop-360-8k.jpg`, `assets/leonardo-entrance-alpha.mp4`, `assets/leonardo-parachute-finale-web.mp4`.

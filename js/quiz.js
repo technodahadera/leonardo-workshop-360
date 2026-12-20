@@ -122,6 +122,12 @@ export function addScore(points) {
   return score;
 }
 
+export function deductScore(points) {
+  const cost = Math.max(0, Number(points) || 0);
+  score = Math.max(0, score - cost);
+  return score;
+}
+
 export function resetQuiz() {
   progress.clear();
   score = 0;
