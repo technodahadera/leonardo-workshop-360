@@ -326,6 +326,91 @@ body {
   cursor: default;
 }
 
+.new-game-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 9px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  background: rgba(232, 184, 92, 0.1);
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.new-game-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--gold);
+  flex: 0 0 auto;
+}
+
+.new-game-btn:hover,
+.new-game-btn:focus-visible {
+  background: rgba(232, 184, 92, 0.22);
+  border-color: var(--gold);
+  outline: none;
+}
+
+.new-game-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(12, 8, 4, 0.48);
+}
+
+.new-game-card {
+  width: min(440px, 100%);
+  padding: 20px 18px 16px;
+  border-radius: 20px;
+  text-align: center;
+}
+
+.new-game-card h2 {
+  margin: 6px 0 8px;
+  font-size: 1.28rem;
+}
+
+.new-game-card p {
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+
+.new-game-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.danger-btn {
+  appearance: none;
+  border: 1px solid #e0a24a;
+  background: #d4893a;
+  color: #1a1008;
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.danger-btn:hover,
+.danger-btn:focus-visible {
+  background: #e8b85c;
+  outline: none;
+}
+
 .hint-toast {
   position: absolute;
   left: 50%;
@@ -1016,6 +1101,7 @@ body {
 
   .score-hud {
     top: calc(78px + var(--safe-top));
+    width: calc(100vw - 16px);
     max-width: calc(100vw - 16px);
     font-size: 0.72rem;
     gap: 6px;
@@ -1033,8 +1119,19 @@ body {
     height: 13px;
   }
 
+  .new-game-btn {
+    padding: 3px 7px;
+    font-size: 0.68rem;
+    gap: 4px;
+  }
+
+  .new-game-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
   .hint-toast {
-    top: calc(122px + var(--safe-top));
+    top: calc(156px + var(--safe-top));
     font-size: 0.76rem;
     border-radius: 16px;
   }
@@ -1048,12 +1145,12 @@ body {
   }
 
   .hd-pill {
-    top: calc(124px + var(--safe-top));
+    top: calc(156px + var(--safe-top));
     font-size: 0.72rem;
   }
 
   .unlock-banner {
-    top: calc(124px + var(--safe-top));
+    top: calc(156px + var(--safe-top));
   }
 
   .jump-caption {
