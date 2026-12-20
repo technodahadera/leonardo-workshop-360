@@ -213,6 +213,29 @@ body {
   opacity: 0;
 }
 
+.hd-pill {
+  position: absolute;
+  left: 50%;
+  top: calc(18px + var(--safe-top));
+  z-index: 6;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--cream-dim);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.hd-pill.is-done {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+
 .hotspot {
   position: absolute;
   width: 28px;
@@ -452,6 +475,11 @@ body {
     display: none;
   }
 
+  .hd-pill {
+    top: calc(86px + var(--safe-top));
+    font-size: 0.72rem;
+  }
+
   .info-card {
     left: 12px;
     right: 12px;
@@ -467,7 +495,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hotspot-ring,
   .loader-ring,
-  .info-card {
+  .info-card,
+  .hd-pill {
     animation: none;
+    transition: none;
   }
 }

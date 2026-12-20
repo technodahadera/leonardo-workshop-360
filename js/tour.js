@@ -1,6 +1,8 @@
 import * as THREE from "./vendor/three.module.min.js";
 
-const PANO_URL = "assets/workshop-360.jpg";
+const PANO_PREVIEW_URL = "assets/workshop-360.jpg";
+const PANO_4K_URL = "assets/workshop-360-4k.jpg";
+const PANO_8K_URL = "assets/workshop-360-8k.jpg";
 const SPHERE_RADIUS = 500;
 const MIN_FOV = 38;
 const MAX_FOV = 92;
@@ -70,6 +72,7 @@ const loader = document.getElementById("loader");
 const introPill = document.getElementById("intro-pill");
 const restoreIntro = document.getElementById("btn-restore-intro");
 const hint = document.getElementById("hint");
+const hdPill = document.getElementById("hd-pill");
 const infoCard = document.getElementById("info-card");
 const cardKicker = document.getElementById("card-kicker");
 const cardTitle = document.getElementById("card-title");
@@ -91,7 +94,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, 0.1, 2000);
 camera.position.set(0, 0, 0);
 
-const geometry = new THREE.SphereGeometry(SPHERE_RADIUS, 96, 64);
+const geometry = new THREE.SphereGeometry(SPHERE_RADIUS, 128, 64);
 geometry.scale(-1, 1, 1);
 
 const state = {
@@ -536,6 +539,89 @@ function bindUi() {
   document.getElementById("btn-next-hotspot").addEventListener("click", () => stepHotspot(1));
 }
 
+function configureTexture(texture) {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function loadTexture(url) {
+  return new Promise((resolve, reject) => {
+    new THREE.TextureLoader().load(url, resolve, undefined, reject);
+  });
+}
+
+function connectionPrefersSaveData() {
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!connection) return false;
+  if (connection.saveData) return true;
+  const type = String(connection.effectiveType || "");
+  return type === "slow-2g" || type === "2g";
+}
+
+function isDesktopViewport() {
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  return !coarse && window.innerWidth >= 1024;
+}
+
+function chooseHdUrl() {
+  const maxTextureSize = renderer.capabilities.maxTextureSize || 0;
+  if (maxTextureSize >= 8192 && isDesktopViewport() && !connectionPrefersSaveData()) {
+    return PANO_8K_URL;
+  }
+  return PANO_4K_URL;
+}
+
+function bindTextureDebug(texture, url) {
+  const image = texture.image || {};
+  canvas.dataset.textureUrl = url;
+  canvas.dataset.textureWidth = String(image.width || 0);
+  canvas.dataset.textureHeight = String(image.height || 0);
+  canvas.dataset.maxTextureSize = String(renderer.capabilities.maxTextureSize || 0);
+}
+
+function showHdPill() {
+  if (!hdPill) return;
+  hdPill.hidden = false;
+  hdPill.classList.remove("is-done");
+}
+
+function hideHdPill() {
+  if (!hdPill) return;
+  hdPill.classList.add("is-done");
+  window.setTimeout(() => {
+    if (hdPill.classList.contains("is-done")) hdPill.hidden = true;
+  }, 480);
+}
+
+async function upgradeTexture(material, previewTexture) {
+  showHdPill();
+  const preferredUrl = chooseHdUrl();
+  const fallbackUrl = preferredUrl === PANO_8K_URL ? PANO_4K_URL : null;
+  let hdTexture = null;
+  let loadedUrl = preferredUrl;
+
+  try {
+    hdTexture = await loadTexture(preferredUrl);
+  } catch (error) {
+    console.warn("HD panorama failed, trying fallback", preferredUrl, error);
+    if (!fallbackUrl) throw error;
+    loadedUrl = fallbackUrl;
+    hdTexture = await loadTexture(fallbackUrl);
+  }
+
+  configureTexture(hdTexture);
+  material.map = hdTexture;
+  material.needsUpdate = true;
+  bindTextureDebug(hdTexture, loadedUrl);
+  previewTexture.dispose();
+  hideHdPill();
+}
+
 function initHomeView() {
   const home = worldToYawPitch(uvToWorld(0.5, 0.47));
   state.yaw = home.yaw;
@@ -563,14 +649,8 @@ async function start() {
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("resize", resize);
 
-  const texture = await new Promise((resolve, reject) => {
-    new THREE.TextureLoader().load(PANO_URL, resolve, undefined, reject);
-  });
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.generateMipmaps = false;
-  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const texture = configureTexture(await loadTexture(PANO_PREVIEW_URL));
+  bindTextureDebug(texture, PANO_PREVIEW_URL);
 
   const material = new THREE.MeshBasicMaterial({ map: texture });
   scene.add(new THREE.Mesh(geometry, material));
@@ -578,6 +658,11 @@ async function start() {
   loader.classList.add("is-done");
   hideHintSoon();
   tick();
+
+  upgradeTexture(material, texture).catch((error) => {
+    console.warn("Could not load HD panorama", error);
+    hideHdPill();
+  });
 }
 
 start().catch((error) => {
