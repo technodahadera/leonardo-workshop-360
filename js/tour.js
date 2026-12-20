@@ -1,5 +1,22 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { initLeonardoEntrance } from "./leonardo-entrance.js";
+import { playChime, playUnlockChord, unlockAudio } from "./audio.js";
+import { createParachuteJump } from "./parachute.js";
+import {
+  QUIZ,
+  WINDOW_HOTSPOT,
+  addScore,
+  answerQuestion,
+  consumeUnlockAnnouncement,
+  getScore,
+  isSolved,
+  isWindowUnlocked,
+  renderQuizCard,
+  renderWindowCard,
+  resetQuiz,
+  solvedCount,
+  titleForScore,
+} from "./quiz.js";
 
 const PANO_PREVIEW_URL = "assets/workshop-360.jpg";
 const PANO_4K_URL = "assets/workshop-360-4k.jpg";
@@ -80,6 +97,36 @@ const cardTitle = document.getElementById("card-title");
 const cardBody = document.getElementById("card-body");
 const cardQuestion = document.getElementById("card-question");
 const cardProgress = document.getElementById("card-progress");
+const quizPanel = document.getElementById("quiz-panel");
+const quizOptions = document.getElementById("quiz-options");
+const quizFeedback = document.getElementById("quiz-feedback");
+const quizExplain = document.getElementById("quiz-explain");
+const windowPanel = document.getElementById("window-panel");
+const btnLaunch = document.getElementById("btn-launch-jump");
+const scoreValue = document.getElementById("score-value");
+const scoreFill = document.getElementById("score-progress-fill");
+const scoreLabel = document.getElementById("score-progress-label");
+const scorePop = document.getElementById("score-pop");
+const unlockBanner = document.getElementById("unlock-banner");
+const jumpOverlay = document.getElementById("jump-overlay");
+const jumpCanvas = document.getElementById("jump-canvas");
+const jumpAltitude = document.getElementById("jump-altitude");
+const jumpHint = document.getElementById("jump-hint");
+const victoryModal = document.getElementById("victory-modal");
+const victoryScore = document.getElementById("victory-score");
+const victoryRank = document.getElementById("victory-rank");
+const cardEls = {
+  cardKicker,
+  cardTitle,
+  cardBody,
+  cardQuestion,
+  quizPanel,
+  quizOptions,
+  quizFeedback,
+  quizExplain,
+  windowPanel,
+  btnLaunch,
+};
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -118,6 +165,8 @@ const state = {
   pinchDist: 0,
   pinchFov: DEFAULT_FOV,
   activeHotspot: -1,
+  activeWindow: false,
+  jumpActive: false,
   animatingLook: false,
   lookFromYaw: 0,
   lookFromPitch: 0,
@@ -131,6 +180,9 @@ const state = {
 
 const hotspotEls = [];
 const hotspotWorld = [];
+let windowEl = null;
+let windowWorld = null;
+let parachuteJump = null;
 const clock = new THREE.Clock();
 const tmpVec = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -207,8 +259,7 @@ function setFov(next) {
   state.targetFov = clamp(next, MIN_FOV, MAX_FOV);
 }
 
-function lookAtHotspot(index, immediate = false) {
-  const world = hotspotWorld[index];
+function lookAtWorld(world, immediate = false) {
   const { yaw, pitch } = worldToYawPitch(world);
   state.lookFromYaw = state.yaw;
   state.lookFromPitch = state.pitch;
@@ -226,26 +277,132 @@ function lookAtHotspot(index, immediate = false) {
   }
 }
 
+function lookAtHotspot(index, immediate = false) {
+  lookAtWorld(hotspotWorld[index], immediate);
+}
+
+function lookAtWindow(immediate = false) {
+  if (windowWorld) lookAtWorld(windowWorld, immediate);
+}
+
+function updateHud(popPoints = 0) {
+  const solved = solvedCount();
+  scoreValue.textContent = `ניקוד: ${getScore()}`;
+  scoreFill.style.width = `${(solved / 6) * 100}%`;
+  scoreLabel.textContent = `${solved}/6 משימות`;
+  if (popPoints) {
+    scorePop.hidden = false;
+    scorePop.textContent = `+${popPoints}`;
+    scorePop.style.animation = "none";
+    scorePop.offsetHeight;
+    scorePop.style.animation = "";
+    window.setTimeout(() => {
+      scorePop.hidden = true;
+    }, 900);
+  }
+}
+
+function refreshHotspotVisuals() {
+  hotspotEls.forEach((el, index) => {
+    const solved = isSolved(HOTSPOTS[index].id);
+    el.classList.toggle("is-solved", solved);
+    el.setAttribute("aria-label", solved ? `${HOTSPOTS[index].title} — הושלם` : HOTSPOTS[index].title);
+  });
+  if (!windowEl) return;
+  const unlocked = isWindowUnlocked();
+  windowEl.classList.toggle("is-unlocked", unlocked);
+  windowEl.querySelector(".hotspot-label").textContent = unlocked ? "פתיחת החלון וקפיצה!" : "החלון נעול";
+  windowEl.setAttribute("aria-label", unlocked ? "פתיחת החלון וקפיצה!" : "החלון נעול");
+}
+
+function showUnlockBanner() {
+  unlockBanner.hidden = false;
+  unlockBanner.classList.remove("hidden");
+  playUnlockChord();
+}
+
+function hideUnlockBanner() {
+  unlockBanner.hidden = true;
+  unlockBanner.classList.add("hidden");
+}
+
+function showVictory() {
+  victoryScore.textContent = `ניקוד כולל: ${getScore()}`;
+  victoryRank.textContent = titleForScore(getScore());
+  victoryModal.hidden = false;
+  victoryModal.classList.remove("hidden");
+}
+
+function hideVictory() {
+  victoryModal.hidden = true;
+  victoryModal.classList.add("hidden");
+}
+
+function startJump() {
+  closeCard();
+  hideUnlockBanner();
+  hideVictory();
+  state.jumpActive = true;
+  stopAutoRotate();
+  parachuteJump.start();
+}
+
+function endJumpToWorkshop() {
+  parachuteJump.stop();
+  hideVictory();
+  state.jumpActive = false;
+}
+
+function replayGame() {
+  parachuteJump.stop();
+  hideVictory();
+  hideUnlockBanner();
+  resetQuiz();
+  updateHud();
+  refreshHotspotVisuals();
+  state.jumpActive = false;
+  closeCard();
+}
+
 function openHotspot(index) {
   const item = HOTSPOTS[index];
   state.activeHotspot = index;
-  cardKicker.textContent = item.kicker;
-  cardTitle.textContent = item.title;
-  cardBody.textContent = item.body;
-  cardQuestion.textContent = item.question;
+  state.activeWindow = false;
+  renderQuizCard(item, cardEls);
   cardProgress.textContent = `${index + 1} / ${HOTSPOTS.length}`;
+  document.getElementById("btn-prev-hotspot").hidden = false;
+  document.getElementById("btn-next-hotspot").hidden = false;
+  cardProgress.hidden = false;
   infoCard.hidden = false;
   infoCard.classList.remove("hidden");
   hotspotEls.forEach((el, i) => el.classList.toggle("is-active", i === index));
+  if (windowEl) windowEl.classList.remove("is-active");
   lookAtHotspot(index);
+  markInteraction();
+}
+
+function openWindowHotspot() {
+  state.activeHotspot = -1;
+  state.activeWindow = true;
+  renderWindowCard(cardEls);
+  document.getElementById("btn-prev-hotspot").hidden = true;
+  document.getElementById("btn-next-hotspot").hidden = true;
+  cardProgress.hidden = true;
+  infoCard.hidden = false;
+  infoCard.classList.remove("hidden");
+  hotspotEls.forEach((el) => el.classList.remove("is-active"));
+  if (windowEl) windowEl.classList.add("is-active");
+  lookAtWindow();
   markInteraction();
 }
 
 function closeCard() {
   state.activeHotspot = -1;
+  state.activeWindow = false;
   infoCard.hidden = true;
   infoCard.classList.add("hidden");
   hotspotEls.forEach((el) => el.classList.remove("is-active"));
+  if (windowEl) windowEl.classList.remove("is-active");
 }
 
 function stepHotspot(delta) {
@@ -262,10 +419,12 @@ function createHotspots() {
     btn.type = "button";
     btn.className = "hotspot";
     btn.dataset.index = String(index);
+    btn.dataset.id = item.id;
     btn.setAttribute("aria-label", item.title);
     btn.innerHTML = `
       <span class="hotspot-ring" aria-hidden="true"></span>
       <span class="hotspot-core" aria-hidden="true"></span>
+      <span class="hotspot-check" aria-hidden="true">✓</span>
       <span class="hotspot-label">${item.title}</span>
     `;
     btn.addEventListener("click", (event) => {
@@ -275,6 +434,28 @@ function createHotspots() {
     hotspotLayer.appendChild(btn);
     hotspotEls.push(btn);
   });
+
+  windowWorld = uvToWorld(WINDOW_HOTSPOT.u, WINDOW_HOTSPOT.v);
+  windowEl = document.createElement("button");
+  windowEl.type = "button";
+  windowEl.className = "hotspot is-window";
+  windowEl.dataset.id = WINDOW_HOTSPOT.id;
+  windowEl.setAttribute("aria-label", "החלון נעול");
+  windowEl.innerHTML = `
+    <span class="hotspot-ring" aria-hidden="true"></span>
+    <span class="hotspot-core" aria-hidden="true"></span>
+    <span class="hotspot-lock" aria-hidden="true">🔒</span>
+    <span class="hotspot-label">החלון נעול</span>
+  `;
+  windowEl.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (isWindowUnlocked()) {
+      startJump();
+      return;
+    }
+    openWindowHotspot();
+  });
+  hotspotLayer.appendChild(windowEl);
 }
 
 function updateHotspots() {
@@ -282,12 +463,15 @@ function updateHotspots() {
   const h = window.innerHeight;
   camera.getWorldDirection(camDir);
 
-  hotspotEls.forEach((el, index) => {
-    if (!state.hotspotsVisible) {
+  const markers = hotspotEls.map((el, index) => ({ el, world: hotspotWorld[index] }));
+  if (windowEl && windowWorld) markers.push({ el: windowEl, world: windowWorld });
+
+  markers.forEach(({ el, world }) => {
+    if (!state.hotspotsVisible || state.jumpActive) {
       el.style.display = "none";
       return;
     }
-    tmpVec.copy(hotspotWorld[index]);
+    tmpVec.copy(world);
     const facing = tmpVec.clone().normalize().dot(camDir);
     tmpVec.project(camera);
     const x = (tmpVec.x * 0.5 + 0.5) * w;
@@ -305,6 +489,7 @@ function updateHotspots() {
 }
 
 function onPointerDown(event) {
+  if (state.jumpActive) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   state.dragging = true;
@@ -385,12 +570,14 @@ function onTouchMove(event) {
 }
 
 function onKeyDown(event) {
+  if (state.jumpActive) return;
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "+", "=", "-", "_"].includes(key)) {
     event.preventDefault();
   }
   if (key === "escape") {
     closeCard();
+    hideUnlockBanner();
     return;
   }
   if (key === "+" || key === "=") {
@@ -538,6 +725,38 @@ function bindUi() {
   document.getElementById("btn-close-card").addEventListener("click", closeCard);
   document.getElementById("btn-prev-hotspot").addEventListener("click", () => stepHotspot(-1));
   document.getElementById("btn-next-hotspot").addEventListener("click", () => stepHotspot(1));
+  quizOptions.addEventListener("click", async (event) => {
+    const btn = event.target.closest(".quiz-option");
+    if (!btn || state.activeHotspot < 0) return;
+    await unlockAudio();
+    const item = HOTSPOTS[state.activeHotspot];
+    const result = answerQuestion(item, Number(btn.dataset.index));
+    if (result.correct) {
+      renderQuizCard(item, cardEls);
+      quizExplain.hidden = false;
+      quizExplain.textContent = result.explain || QUIZ[item.id].explain;
+      if (result.points) {
+        updateHud(result.points);
+        refreshHotspotVisuals();
+        playChime();
+      }
+      if (consumeUnlockAnnouncement()) showUnlockBanner();
+    } else {
+      btn.disabled = true;
+      btn.classList.add("is-wrong");
+      quizFeedback.hidden = false;
+      quizFeedback.textContent = result.hint;
+    }
+  });
+  btnLaunch.addEventListener("click", () => startJump());
+  document.getElementById("btn-goto-window").addEventListener("click", () => {
+    hideUnlockBanner();
+    closeCard();
+    lookAtWindow();
+    markInteraction();
+  });
+  document.getElementById("btn-back-workshop").addEventListener("click", endJumpToWorkshop);
+  document.getElementById("btn-play-again").addEventListener("click", replayGame);
 }
 
 function configureTexture(texture) {
@@ -635,9 +854,22 @@ async function start() {
   resize();
   bindUi();
   createHotspots();
+  refreshHotspotVisuals();
+  updateHud();
   initHomeView();
   applyCamera();
   const leonardoEntrance = initLeonardoEntrance();
+  parachuteJump = createParachuteJump({
+    canvas: jumpCanvas,
+    overlay: jumpOverlay,
+    altitudeEl: jumpAltitude,
+    hintEl: jumpHint,
+    onBonus(points) {
+      addScore(points);
+      updateHud(points);
+    },
+    onComplete: showVictory,
+  });
 
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
