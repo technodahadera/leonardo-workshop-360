@@ -1,13 +1,13 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { initLeonardoEntrance } from "./leonardo-entrance.js";
-import { playChime, playUnlockChord, unlockAudio } from "./audio.js";
-import { createParachuteJump } from "./parachute.js";
+import { playChime, playHint, playUnlockChord, unlockAudio } from "./audio.js";
+import { createParachuteFinale } from "./parachute.js";
 import {
   QUIZ,
   WINDOW_HOTSPOT,
-  addScore,
   answerQuestion,
   consumeUnlockAnnouncement,
+  deductScore,
   getScore,
   isSolved,
   isWindowUnlocked,
@@ -26,6 +26,11 @@ const MIN_FOV = 38;
 const MAX_FOV = 92;
 const DEFAULT_FOV = 76;
 const LOOK_PITCH_LIMIT = 78;
+const HINT_COST = 25;
+const HINT_FOV = 58;
+const HINT_BEACON_MS = 4500;
+const WINDOW_ZOOM_MS = 350;
+const WINDOW_ZOOM_FOV = 52;
 
 const HOTSPOTS = [
   {
@@ -107,11 +112,14 @@ const scoreValue = document.getElementById("score-value");
 const scoreFill = document.getElementById("score-progress-fill");
 const scoreLabel = document.getElementById("score-progress-label");
 const scorePop = document.getElementById("score-pop");
+const hintBtn = document.getElementById("btn-hint");
+const hintToast = document.getElementById("hint-toast");
 const unlockBanner = document.getElementById("unlock-banner");
 const jumpOverlay = document.getElementById("jump-overlay");
-const jumpCanvas = document.getElementById("jump-canvas");
-const jumpAltitude = document.getElementById("jump-altitude");
-const jumpHint = document.getElementById("jump-hint");
+const jumpVideo = document.getElementById("jump-video");
+const jumpMuteBtn = document.getElementById("btn-jump-mute");
+const jumpSkipBtn = document.getElementById("btn-jump-skip");
+const jumpCaption = document.getElementById("jump-caption");
 const victoryModal = document.getElementById("victory-modal");
 const victoryScore = document.getElementById("victory-score");
 const victoryRank = document.getElementById("victory-rank");
@@ -167,6 +175,10 @@ const state = {
   activeHotspot: -1,
   activeWindow: false,
   jumpActive: false,
+  jumpStarting: false,
+  hintBeaconIndex: -1,
+  hintBeaconTimer: 0,
+  hintToastTimer: 0,
   animatingLook: false,
   lookFromYaw: 0,
   lookFromPitch: 0,
@@ -182,7 +194,7 @@ const hotspotEls = [];
 const hotspotWorld = [];
 let windowEl = null;
 let windowWorld = null;
-let parachuteJump = null;
+let parachuteFinale = null;
 const clock = new THREE.Clock();
 const tmpVec = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -285,14 +297,24 @@ function lookAtWindow(immediate = false) {
   if (windowWorld) lookAtWorld(windowWorld, immediate);
 }
 
+function updateHintButton() {
+  if (!hintBtn) return;
+  const done = solvedCount() >= 6;
+  hintBtn.hidden = done;
+  hintBtn.disabled = done;
+  hintBtn.setAttribute("aria-hidden", String(done));
+}
+
 function updateHud(popPoints = 0) {
   const solved = solvedCount();
   scoreValue.textContent = `ניקוד: ${getScore()}`;
   scoreFill.style.width = `${(solved / 6) * 100}%`;
   scoreLabel.textContent = `${solved}/6 משימות`;
+  updateHintButton();
   if (popPoints) {
     scorePop.hidden = false;
-    scorePop.textContent = `+${popPoints}`;
+    scorePop.textContent = popPoints > 0 ? `+${popPoints}` : `${popPoints}`;
+    scorePop.classList.toggle("is-penalty", popPoints < 0);
     scorePop.style.animation = "none";
     scorePop.offsetHeight;
     scorePop.style.animation = "";
@@ -302,12 +324,86 @@ function updateHud(popPoints = 0) {
   }
 }
 
+function nextUnsolvedHotspotIndex() {
+  return HOTSPOTS.findIndex((item) => !isSolved(item.id));
+}
+
+function clearHintBeacon() {
+  window.clearTimeout(state.hintBeaconTimer);
+  state.hintBeaconTimer = 0;
+  if (state.hintBeaconIndex >= 0 && hotspotEls[state.hintBeaconIndex]) {
+    hotspotEls[state.hintBeaconIndex].classList.remove("is-hinted");
+  }
+  state.hintBeaconIndex = -1;
+}
+
+function showHintToast(message) {
+  if (!hintToast) return;
+  hintToast.hidden = false;
+  hintToast.textContent = message;
+  hintToast.classList.remove("is-leaving");
+  window.clearTimeout(state.hintToastTimer);
+  state.hintToastTimer = window.setTimeout(() => {
+    hintToast.classList.add("is-leaving");
+    window.setTimeout(() => {
+      if (hintToast.classList.contains("is-leaving")) hintToast.hidden = true;
+    }, 280);
+  }, 3200);
+}
+
+function highlightHintHotspot(index) {
+  clearHintBeacon();
+  const el = hotspotEls[index];
+  if (!el) return;
+  state.hintBeaconIndex = index;
+  el.classList.add("is-hinted");
+  state.hintBeaconTimer = window.setTimeout(() => {
+    el.classList.remove("is-hinted");
+    if (state.hintBeaconIndex === index) state.hintBeaconIndex = -1;
+  }, HINT_BEACON_MS);
+}
+
+async function usePaidHint() {
+  if (state.jumpActive || state.jumpStarting) return;
+  const index = nextUnsolvedHotspotIndex();
+  if (index < 0) {
+    updateHintButton();
+    return;
+  }
+
+  await unlockAudio();
+  deductScore(HINT_COST);
+  updateHud(-HINT_COST);
+  playHint();
+
+  if (!state.hotspotsVisible) {
+    state.hotspotsVisible = true;
+    const hotspotsBtn = document.getElementById("btn-hotspots");
+    hotspotsBtn.classList.add("is-active");
+    hotspotsBtn.setAttribute("aria-pressed", "true");
+    hotspotsBtn.setAttribute("aria-label", "הסתרת נקודות עניין");
+  }
+
+  closeCard();
+  stopAutoRotate();
+  const { yaw, pitch } = worldToYawPitch(hotspotWorld[index]);
+  state.targetYaw = yaw;
+  state.targetPitch = clamp(pitch, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+  state.targetFov = HINT_FOV;
+  lookAtHotspot(index);
+  highlightHintHotspot(index);
+  showHintToast(`רמז (-25 נק׳): הנה מיקום התחנה — ${HOTSPOTS[index].title}`);
+  markInteraction();
+}
+
 function refreshHotspotVisuals() {
   hotspotEls.forEach((el, index) => {
     const solved = isSolved(HOTSPOTS[index].id);
     el.classList.toggle("is-solved", solved);
+    if (solved) el.classList.remove("is-hinted");
     el.setAttribute("aria-label", solved ? `${HOTSPOTS[index].title} — הושלם` : HOTSPOTS[index].title);
   });
+  updateHintButton();
   if (!windowEl) return;
   const unlocked = isWindowUnlocked();
   windowEl.classList.toggle("is-unlocked", unlocked);
@@ -338,30 +434,55 @@ function hideVictory() {
   victoryModal.classList.add("hidden");
 }
 
-function startJump() {
+function wait(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+async function startJump() {
+  if (state.jumpStarting || state.jumpActive) return;
   closeCard();
   hideUnlockBanner();
   hideVictory();
-  state.jumpActive = true;
+  clearHintBeacon();
+  state.jumpStarting = true;
   stopAutoRotate();
-  parachuteJump.start();
+  lookAtWindow();
+  state.targetFov = WINDOW_ZOOM_FOV;
+  await wait(WINDOW_ZOOM_MS);
+  state.jumpActive = true;
+  state.jumpStarting = false;
+  await parachuteFinale.start();
 }
 
 function endJumpToWorkshop() {
-  parachuteJump.stop();
+  parachuteFinale.stop();
   hideVictory();
   state.jumpActive = false;
+  state.jumpStarting = false;
+  state.targetFov = DEFAULT_FOV;
+}
+
+async function replayJump() {
+  hideVictory();
+  state.jumpActive = true;
+  state.jumpStarting = false;
+  await parachuteFinale.replay();
 }
 
 function replayGame() {
-  parachuteJump.stop();
+  parachuteFinale.stop();
   hideVictory();
   hideUnlockBanner();
   resetQuiz();
   updateHud();
   refreshHotspotVisuals();
   state.jumpActive = false;
+  state.jumpStarting = false;
+  state.targetFov = DEFAULT_FOV;
   closeCard();
+  clearHintBeacon();
 }
 
 function openHotspot(index) {
@@ -740,7 +861,10 @@ function bindUi() {
         refreshHotspotVisuals();
         playChime();
       }
-      if (consumeUnlockAnnouncement()) showUnlockBanner();
+      if (consumeUnlockAnnouncement()) {
+        showUnlockBanner();
+        updateHintButton();
+      }
     } else {
       btn.disabled = true;
       btn.classList.add("is-wrong");
@@ -748,12 +872,18 @@ function bindUi() {
       quizFeedback.textContent = result.hint;
     }
   });
+  hintBtn?.addEventListener("click", () => {
+    usePaidHint();
+  });
   btnLaunch.addEventListener("click", () => startJump());
   document.getElementById("btn-goto-window").addEventListener("click", () => {
     hideUnlockBanner();
     closeCard();
     lookAtWindow();
     markInteraction();
+  });
+  document.getElementById("btn-replay-jump").addEventListener("click", () => {
+    replayJump();
   });
   document.getElementById("btn-back-workshop").addEventListener("click", endJumpToWorkshop);
   document.getElementById("btn-play-again").addEventListener("click", replayGame);
@@ -859,15 +989,12 @@ async function start() {
   initHomeView();
   applyCamera();
   const leonardoEntrance = initLeonardoEntrance();
-  parachuteJump = createParachuteJump({
-    canvas: jumpCanvas,
+  parachuteFinale = createParachuteFinale({
     overlay: jumpOverlay,
-    altitudeEl: jumpAltitude,
-    hintEl: jumpHint,
-    onBonus(points) {
-      addScore(points);
-      updateHud(points);
-    },
+    video: jumpVideo,
+    muteBtn: jumpMuteBtn,
+    skipBtn: jumpSkipBtn,
+    captionEl: jumpCaption,
     onComplete: showVictory,
   });
 
