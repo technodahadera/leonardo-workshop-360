@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#1A1008" />
+  <meta name="description" content="סיור וירטואלי אינטראקטיבי ב־360° בחדר העבודה של לאונרדו דה וינצ׳י — טכנודע." />
+  <title>חדר העבודה של לאונרדו דה וינצ׳י · סיור 360°</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="tour-canvas" aria-label="תצוגת 360 מעלות של חדר העבודה של לאונרדו"></canvas>
+
+    <div id="hotspot-layer" aria-hidden="false"></div>
+
+    <div id="loader" class="loader" role="status" aria-live="polite">
+      <div class="loader-ring" aria-hidden="true"></div>
+      <p>פותחים את דלת הסדנה…</p>
+    </div>
+
+    <header id="intro-pill" class="intro-pill glass">
+      <div class="intro-copy">
+        <h1>חדר העבודה של לאונרדו דה וינצ׳י</h1>
+        <p>גררו כדי לטייל ב־360°</p>
+      </div>
+      <button type="button" id="btn-dismiss-intro" class="icon-btn" aria-label="הסתרת כותרת">×</button>
+    </header>
+
+    <button type="button" id="btn-restore-intro" class="restore-intro glass hidden" aria-label="הצגת כותרת">
+      חדר העבודה של לאונרדו
+    </button>
+
+    <nav class="toolbar glass" aria-label="כלי סיור">
+      <button type="button" id="btn-zoom-in" class="tool-btn" aria-label="התקרבות" title="התקרבות">+</button>
+      <button type="button" id="btn-zoom-out" class="tool-btn" aria-label="התרחקות" title="התרחקות">−</button>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <button type="button" id="btn-autorotate" class="tool-btn is-active" aria-pressed="true" aria-label="סיבוב עדין" title="סיבוב עדין">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 5v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" id="btn-reset" class="tool-btn" aria-label="איפוס מבט" title="איפוס מבט">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20v-6h4v6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </button>
+      <button type="button" id="btn-hotspots" class="tool-btn is-active" aria-pressed="true" aria-label="הסתרת נקודות עניין" title="נקודות עניין">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <button type="button" id="btn-fullscreen" class="tool-btn" aria-label="מסך מלא" title="מסך מלא">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
+
+    <p id="hint" class="hint glass">לחצו על נקודת זהב כדי לשאול שאלה</p>
+
+    <aside id="info-card" class="info-card glass hidden" role="dialog" aria-modal="false" aria-labelledby="card-title" hidden>
+      <div class="card-top">
+        <p id="card-kicker" class="card-kicker"></p>
+        <button type="button" id="btn-close-card" class="icon-btn" aria-label="סגירת כרטיס">×</button>
+      </div>
+      <h2 id="card-title"></h2>
+      <p id="card-body" class="card-body"></p>
+      <p id="card-question" class="card-question"></p>
+      <div class="card-nav">
+        <button type="button" id="btn-prev-hotspot" class="nav-btn">הקודם</button>
+        <span id="card-progress" class="card-progress"></span>
+        <button type="button" id="btn-next-hotspot" class="nav-btn">הבא</button>
+      </div>
+    </aside>
+  </div>
+
+  <noscript>
+    <p class="noscript">כדי לטייל בסדנה ב־360° יש להפעיל JavaScript בדפדפן.</p>
+  </noscript>
+
+  <script type="module" src="js/tour.js"></script>
+</body>
+</html>
